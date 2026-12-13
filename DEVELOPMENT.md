@@ -1,0 +1,72 @@
+# Voice Studio — Development Roadmap
+
+Work happens in checkpoints of roughly 30 minutes. At each checkpoint the work is committed
+and pushed to the development branch, and development pauses until the owner approves the
+next interval. `main` only receives work that has been verified.
+
+## Branches
+
+- `main`: stable, verified releases only.
+- `claude/project-thread-plzols`: current development branch.
+
+## Milestones
+
+### Milestone 1 — Feasibility and environment audit ✅ (this checkpoint)
+- Repository access verified (private repo, push access).
+- Model research and comparison: `MODEL_COMPARISON.md`.
+- Architecture and storage/memory estimates: `ARCHITECTURE.md`.
+- Hardware check script for the laptop: `scripts/check_hardware.ps1`.
+- **Open item:** owner runs the hardware script and shares the result (VRAM, free disk, driver/CUDA).
+
+### Milestone 2 — Application foundation (about 2–3 checkpoints)
+- Backend skeleton: FastAPI app, config, SQLite schema and migrations, data folders.
+- `mock` speech engine so the whole app works and is testable without a GPU.
+- Frontend skeleton: Vite + React + TypeScript, dark design system, navigation
+  (Dashboard, Voice Library, Record, Studio, History, Settings).
+- Backend serves the built frontend; one start command.
+- Tests: pytest for the API and database; frontend type-check and build.
+- **Done when:** app starts locally, pages load, tests pass in the cloud dev environment.
+
+### Milestone 3 — Voice library and recording (about 2–3 checkpoints)
+- Upload, browser microphone recording (start/stop/playback/retake), validation with ffprobe.
+- Reference processing with ffmpeg (mono 24 kHz, trim, normalise), length checks.
+- Voice profiles: create, edit, delete (removes files), collections, consent confirmation.
+- **Done when:** profiles survive an app restart; API tests cover create/edit/delete and bad files.
+
+### Milestone 4 — Speech generation (about 3–4 checkpoints, needs the laptop)
+- Inference worker process and job queue with progress and cancel.
+- F5-TTS adapter for English. Model download script into `models/` (run by the owner).
+- Generate, play, regenerate, download WAV and MP3; generation history.
+- Measure on the RTX 3050: peak VRAM, speed, quality. Record real numbers in `TESTING.md`.
+- Add IndicF5 for Tamil and Hindi once English works.
+- **Done when:** the owner generates speech in a saved voice on the laptop, offline.
+
+### Milestone 5 — Quality and reliability (about 2 checkpoints)
+- Long text splitting, interrupted jobs, restart recovery, low-VRAM fallback to CPU with a clear message.
+- Format tests, cleanup on delete, idle model unloading.
+- Sinhala experiment (clearly labelled, off by default).
+
+### Milestone 6 — Windows install and release (about 1–2 checkpoints)
+- `setup.ps1` (project-local venv, PyTorch CUDA wheel, ffmpeg check), `start.ps1`.
+- `INSTALLATION.md`, `TESTING.md`, licence decision for the project itself.
+- Merge to `main` after the owner confirms it works on the laptop.
+
+## What can and can't be verified where
+
+| Thing | Cloud dev environment | Owner's laptop |
+|---|---|---|
+| Backend, database, API tests | ✅ | ✅ |
+| Frontend build and UI | ✅ | ✅ |
+| ffmpeg processing | ✅ | ✅ (needs ffmpeg installed) |
+| Real speech generation on GPU | ❌ no GPU | ✅ |
+| VRAM and speed numbers | ❌ | ✅ |
+
+Milestones 2 and 3 can be built and tested fully in the cloud. Milestone 4 needs the owner to
+run setup and a test generation on the laptop and report back.
+
+## Usage and cost rules for development
+
+- No paid APIs, hosting, GPU rental or subscriptions.
+- No scheduled or unattended jobs.
+- The development assistant can't read the Claude usage meter; the owner checks
+  Settings > Usage at each checkpoint.

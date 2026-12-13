@@ -1,0 +1,27 @@
+# Private user data and model weights: never commit
+data/
+models/
+*.wav
+*.mp3
+*.ckpt
+*.safetensors
+*.pt
+*.onnx
+hardware-report.txt
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+frontend/dist/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.env
