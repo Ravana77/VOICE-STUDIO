@@ -12,7 +12,7 @@ def test_health(client):
 def test_system_reports_local_only_and_storage(client):
     body = client.get("/api/system").json()
     assert body["network"]["local_only"] is True
-    assert body["schema_version"] == 1
+    assert body["schema_version"] == 2
     assert body["storage"]["disk_free_bytes"] > 0
     assert "available" in body["gpu"]
 
@@ -20,7 +20,9 @@ def test_system_reports_local_only_and_storage(client):
 def test_engines_lists_test_engine_clearly_labelled(client):
     engines = client.get("/api/engines").json()
     mock = next(e for e in engines if e["id"] == "mock")
-    assert mock["is_test_engine"] is True
+    assert mock["is_test_engine"] is True and mock["ready"] is True
+    f5 = next(e for e in engines if e["id"] == "f5-en")
+    assert f5["languages"] == ["en"] and f5["commercial_use"] is False and f5["can_download"] is True
     assert [s["key"] for s in mock["settings"]] == ["speed"]
 
 

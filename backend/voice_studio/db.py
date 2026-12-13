@@ -69,6 +69,14 @@ MIGRATIONS: list[str] = [
         value  TEXT NOT NULL
     );
     """,
+    # 2: generation progress and outcome details
+    """
+    ALTER TABLE generations ADD COLUMN progress REAL NOT NULL DEFAULT 0;
+    ALTER TABLE generations ADD COLUMN device TEXT;
+    ALTER TABLE generations ADD COLUMN note TEXT;
+    ALTER TABLE generations ADD COLUMN finished_at TEXT;
+    ALTER TABLE generations ADD COLUMN elapsed_s REAL;
+    """,
 ]
 
 

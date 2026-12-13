@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, db
-from .api import collections, settings, system, voices
+from .api import collections, engines, generations, settings, system, voices
+from .jobs import JobManager, mark_interrupted
 from .config import Config, ensure_dirs, load_config
 
 NOT_BUILT_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Voice Studio</title></head>
@@ -24,11 +27,22 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     conn = db.connect(cfg.db_path)
     try:
         db.migrate(conn)
+        mark_interrupted(conn)
     finally:
         conn.close()
 
-    app = FastAPI(title="Voice Studio", version=__version__, docs_url="/api/docs", openapi_url="/api/openapi.json")
+    manager = JobManager(cfg)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        yield
+        manager.shutdown()
+
+    app = FastAPI(title="Voice Studio", version=__version__, docs_url="/api/docs",
+                  openapi_url="/api/openapi.json", lifespan=lifespan)
     app.state.config = cfg
+    app.state.jobs = manager
+    app.state.downloads = {}
 
     # Reject requests whose Host header isn't this machine (blocks DNS-rebinding
     # attacks from web pages). Only applies while bound to loopback.
@@ -42,6 +56,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     app.include_router(settings.router)
     app.include_router(collections.router)
     app.include_router(voices.router)
+    app.include_router(engines.router)
+    app.include_router(generations.router)
 
     dist = cfg.frontend_dist
     index = dist / "index.html"

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, formatBytes, type AppSettings } from "../api";
+import EngineList from "../components/EngineList";
 import { useAsync } from "../useAsync";
 import { ErrorNotice, PageHeader, Row, Skeleton } from "../components/ui";
 
@@ -151,17 +152,7 @@ export default function Settings() {
       <section className="card section">
         <div className="card-head"><h2 className="card-title">Speech engines</h2></div>
         <div className="card-body rows">
-          {engines.data?.map((e) => (
-            <div className="row" key={e.id} style={{ alignItems: "flex-start" }}>
-              <div>
-                <div style={{ fontWeight: 550 }}>
-                  {e.name} {e.is_test_engine && <span className="badge badge-warn" style={{ marginLeft: 6 }}>Test only</span>}
-                </div>
-                <div className="list-sub">{e.description}</div>
-              </div>
-              <div className="row-val list-sub">{e.licence}</div>
-            </div>
-          ))}
+          {engines.data && <EngineList engines={engines.data} reload={engines.reload} />}
         </div>
       </section>
 

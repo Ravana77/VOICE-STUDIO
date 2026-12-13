@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
+
+os.environ["VOICE_STUDIO_TEST_ENGINES"] = "1"
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,3 +24,15 @@ def cfg(tmp_path: Path) -> Config:
 @pytest.fixture
 def client(cfg: Config) -> TestClient:
     return TestClient(create_app(cfg))
+
+
+@pytest.fixture
+def voice(client, tmp_path):
+    from audio_fixtures import make_tone
+
+    path = make_tone(tmp_path / "sample.wav")
+    with open(path, "rb") as fh:
+        r = client.post("/api/voices", data={"name": "Tester", "consent": "true", "ref_text": "Hello there."},
+                        files={"file": ("sample.wav", fh)})
+    assert r.status_code == 201, r.text
+    return r.json()

@@ -83,6 +83,15 @@ class SpeechEngine(ABC):
     @abstractmethod
     def synthesize(self, request: SynthesisRequest, progress: ProgressFn | None = None) -> SynthesisResult: ...
 
+    def availability(self) -> tuple[bool, str]:
+        """(ready, reason). Ready means the engine can run now: software installed and model files present."""
+        return True, ""
+
+    def preferred_device(self, preference: str) -> str:
+        from .devices import resolve_device
+
+        return resolve_device(preference)
+
     def validate_settings(self, settings: dict) -> dict:
         """Fill defaults and reject unknown or out-of-range settings."""
         specs = {s.key: s for s in self.info().settings}
@@ -98,6 +107,8 @@ class SpeechEngine(ABC):
                     raise ValueError(f"{spec.label} must be at least {spec.minimum}")
                 if spec.maximum is not None and value > spec.maximum:
                     raise ValueError(f"{spec.label} must be at most {spec.maximum}")
+                if spec.step is not None and float(spec.step).is_integer():
+                    value = int(value)
             elif spec.kind == "choice" and value not in spec.choices:
                 raise ValueError(f"{spec.label} must be one of {', '.join(spec.choices)}")
             clean[key] = value

@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from .. import __version__, db, system
 from ..config import Config
-from ..engines import available_engines
 from .deps import get_config, get_conn
 
 router = APIRouter(prefix="/api", tags=["system"])
@@ -28,9 +27,11 @@ def system_info(cfg: Config = Depends(get_config), conn=Depends(get_conn)) -> di
     }
 
 
-@router.get("/engines")
-def engines() -> list[dict]:
-    return [{**engine.info().to_dict(), "loaded": engine.loaded} for engine in available_engines()]
+@router.get("/worker")
+def worker_status(request: Request) -> dict:
+    snap = request.app.state.jobs.snapshot()
+    return {"alive": snap.alive, "loaded_engine": snap.loaded_engine, "device": snap.device,
+            "restarts": snap.restarts, "current_job": snap.current_job, "queue_length": len(snap.queued)}
 
 
 @router.get("/stats")

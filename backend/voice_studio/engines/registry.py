@@ -1,23 +1,34 @@
-"""Known speech engines. Real model adapters (F5-TTS, IndicF5) are added in Milestone 4."""
+"""Known speech engines."""
 
 from __future__ import annotations
 
+import os
+
 from .base import SpeechEngine
+from .f5 import F5Engine
 from .mock import MockEngine
 
-_FACTORIES = {
-    "mock": MockEngine,
-}
+
+def _factories() -> dict:
+    factories = {"f5-en": F5Engine, "mock": MockEngine}
+    if os.environ.get("VOICE_STUDIO_TEST_ENGINES") == "1":
+        from .testing import TEST_ENGINES
+
+        factories.update(TEST_ENGINES)
+    return factories
+
+
 _instances: dict[str, SpeechEngine] = {}
 
 
 def available_engines() -> list[SpeechEngine]:
-    return [get_engine(engine_id) for engine_id in _FACTORIES]
+    return [get_engine(engine_id) for engine_id in _factories()]
 
 
 def get_engine(engine_id: str) -> SpeechEngine:
-    if engine_id not in _FACTORIES:
+    factories = _factories()
+    if engine_id not in factories:
         raise KeyError(f"Unknown engine: {engine_id}")
     if engine_id not in _instances:
-        _instances[engine_id] = _FACTORIES[engine_id]()
+        _instances[engine_id] = factories[engine_id]()
     return _instances[engine_id]

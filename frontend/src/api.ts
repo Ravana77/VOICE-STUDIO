@@ -57,7 +57,39 @@ export interface EngineInfo {
   experimental: boolean;
   settings: SettingSpec[];
   loaded: boolean;
+  device: string | null;
+  ready: boolean;
+  unavailable_reason: string;
+  can_download: boolean;
+  download_size_mb: number | null;
+  download: { state: "downloading" | "done" | "error"; error?: string } | null;
 }
+
+export type GenerationStatus = "queued" | "running" | "done" | "failed" | "cancelled" | "interrupted";
+
+export interface Generation {
+  id: string;
+  voice_id: string | null;
+  voice_name: string | null;
+  engine_id: string;
+  text: string;
+  language: string;
+  settings: Record<string, number | string>;
+  status: GenerationStatus;
+  phase: "loading" | "generating" | "retrying_on_cpu" | null;
+  progress: number;
+  duration_s: number | null;
+  elapsed_s: number | null;
+  device: string | null;
+  note: string | null;
+  error: string | null;
+  title: string;
+  created_at: string;
+  finished_at: string | null;
+  queue_position: number | null;
+}
+
+export const ACTIVE_STATUSES: GenerationStatus[] = ["queued", "running"];
 
 export interface AppSettings {
   default_output_format: "wav" | "mp3";
@@ -156,6 +188,25 @@ export const api = {
   replaceSample: (id: string, form: FormData) => request<Voice>(`/api/voices/${id}/sample`, { method: "PUT", body: form }),
   deleteVoice: (id: string, deleteGenerations = false) =>
     request<void>(`/api/voices/${id}?delete_generations=${deleteGenerations}`, { method: "DELETE" }),
+  downloadEngine: (id: string) => request<{ state: string }>(`/api/engines/${id}/download`, { method: "POST" }),
+  unloadEngines: () => request<{ ok: boolean }>("/api/engines/unload", { method: "POST" }),
+  generations: (params: { voice_id?: string; status?: string; limit?: number } = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]),
+    ).toString();
+    return request<Generation[]>(`/api/generations${qs ? `?${qs}` : ""}`);
+  },
+  generation: (id: string) => request<Generation>(`/api/generations/${id}`),
+  generate: (body: { voice_id: string; text: string; language: string; engine_id: string; settings: Record<string, number | string> }) =>
+    request<Generation>("/api/generations", { method: "POST", body: JSON.stringify(body) }),
+  renameGeneration: (id: string, title: string) =>
+    request<Generation>(`/api/generations/${id}`, { method: "PATCH", body: JSON.stringify({ title }) }),
+  cancelGeneration: (id: string) => request<Generation>(`/api/generations/${id}/cancel`, { method: "POST" }),
+  regenerate: (id: string) => request<Generation>(`/api/generations/${id}/regenerate`, { method: "POST" }),
+  deleteGeneration: (id: string) => request<void>(`/api/generations/${id}`, { method: "DELETE" }),
+  deleteAllGenerations: () => request<{ deleted: number }>("/api/generations", { method: "DELETE" }),
+  generationAudioUrl: (id: string, format: "wav" | "mp3" = "wav", download = false) =>
+    `/api/generations/${id}/audio?format=${format}${download ? "&download=true" : ""}`,
   voiceAudioUrl: (id: string, kind: "reference" | "original" = "reference", version = "") =>
     `/api/voices/${id}/audio?kind=${kind}${version ? `&v=${encodeURIComponent(version)}` : ""}`,
 };

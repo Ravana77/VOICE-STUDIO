@@ -27,18 +27,21 @@ next interval. `main` only receives work that has been verified.
 - Tests: pytest for the API and database; frontend type-check and build.
 - **Done when:** app starts locally, pages load, tests pass in the cloud dev environment.
 
-### Milestone 3 — Voice library and recording (about 2–3 checkpoints)
+### Milestone 3 — Voice library and recording ✅ (tested in the cloud)
 - Upload, browser microphone recording (start/stop/playback/retake), validation with ffprobe.
 - Reference processing with ffmpeg (mono 24 kHz, trim, normalise), length checks.
 - Voice profiles: create, edit, delete (removes files), collections, consent confirmation.
 - **Done when:** profiles survive an app restart; API tests cover create/edit/delete and bad files.
 
-### Milestone 4 — Speech generation (about 3–4 checkpoints, needs the laptop)
+### Milestone 4 — Speech generation ✅ built and tested in the cloud; laptop test pending
 - Inference worker process and job queue with progress and cancel.
 - F5-TTS adapter for English. Model download script into `models/` (run by the owner).
 - Generate, play, regenerate, download WAV and MP3; generation history.
 - Measure on the RTX 3050: peak VRAM, speed, quality. Record real numbers in `TESTING.md`.
-- Add IndicF5 for Tamil and Hindi once English works.
+- Add IndicF5 for Tamil and Hindi once English works. *(Not started: moved after the laptop test.)*
+- Cloud status: worker, queue, cancel, CPU fallback, Studio and History pages, WAV/MP3 download are
+  built and tested. F5-TTS was run end to end with stand-in random weights (Hugging Face is blocked
+  from the cloud computer), so no real speech has been heard yet.
 - **Done when:** the owner generates speech in a saved voice on the laptop, offline.
 
 ### Milestone 5 — Quality and reliability (about 2 checkpoints)
@@ -74,10 +77,15 @@ run setup and a test generation on the laptop and report back.
 ## Project layout
 
 ```
-backend/voice_studio/   FastAPI app: config, db (SQLite + migrations), settings, engines/, api/
-backend/tests/          pytest suite
+backend/voice_studio/   FastAPI app: config, db (SQLite + migrations), settings, api/
+  audio.py, library.py  sample validation and conversion (ffmpeg), voice files on disk
+  engines/              speech engine interface, F5-TTS adapter, test tone, test-only engines
+  worker.py, jobs.py    separate inference process and the job queue that drives it
+  models.py             python -m voice_studio.models list | download f5-en
+backend/tests/          pytest suite (tests/tools/fake_f5_models.py builds stand-in model files)
 frontend/src/           React + TypeScript UI (pages/, components/, styles.css design system)
-setup.ps1, start.ps1    Windows setup and start
+setup.ps1, start.ps1    Windows setup (-SpeechEngine adds PyTorch CUDA + F5-TTS) and start
+download-model.ps1      fetch the F5-TTS model into models/ (about 1.4 GB, once)
 scripts/                helper scripts (hardware check)
 ```
 
