@@ -8,11 +8,12 @@ import Record from "./pages/Record";
 import Studio from "./pages/Studio";
 import History from "./pages/History";
 import Settings from "./pages/Settings";
+import { Toaster } from "./components/toast";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: IconHome, end: true },
   { to: "/library", label: "Voice Library", icon: IconLibrary },
-  { to: "/record", label: "Record Voice", icon: IconMic },
+  { to: "/record", label: "Add Voice", icon: IconMic },
   { to: "/studio", label: "Studio", icon: IconWave },
   { to: "/history", label: "History", icon: IconHistory },
   { to: "/settings", label: "Settings", icon: IconSettings },
@@ -59,6 +60,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      <Toaster />
     </div>
   );
 }

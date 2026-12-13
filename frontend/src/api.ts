@@ -77,6 +77,24 @@ export interface Collection {
   voice_count: number;
 }
 
+export interface Voice {
+  id: string;
+  name: string;
+  description: string;
+  language: string;
+  accent: string;
+  gender_label: string;
+  ref_text: string;
+  consent_confirmed_at: string;
+  created_at: string;
+  updated_at: string;
+  collection_ids: string[];
+  recording: { duration_s: number; sample_rate: number; created_at: string } | null;
+  generation_count: number;
+}
+
+export type VoicePatch = Partial<Pick<Voice, "name" | "description" | "language" | "accent" | "gender_label" | "ref_text" | "collection_ids">>;
+
 export interface Stats { voices: number; collections: number; generations: number }
 
 export class ApiError extends Error {
@@ -98,9 +116,10 @@ function describe(detail: unknown): string {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
+    const isForm = init?.body instanceof FormData;
     res = await fetch(path, {
       ...init,
-      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+      headers: isForm ? init?.headers : { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     });
   } catch {
     throw new ApiError(0, "Can't reach Voice Studio. Is the app still running?");
@@ -126,7 +145,33 @@ export const api = {
   updateCollection: (id: string, patch: { name?: string; description?: string }) =>
     request<Collection>(`/api/collections/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
   deleteCollection: (id: string) => request<void>(`/api/collections/${id}`, { method: "DELETE" }),
+  voices: (params: { collection_id?: string; language?: string; q?: string } = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]).toString();
+    return request<Voice[]>(`/api/voices${qs ? `?${qs}` : ""}`);
+  },
+  voice: (id: string) => request<Voice>(`/api/voices/${id}`),
+  createVoice: (form: FormData) => request<Voice>("/api/voices", { method: "POST", body: form }),
+  updateVoice: (id: string, patch: VoicePatch) =>
+    request<Voice>(`/api/voices/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  replaceSample: (id: string, form: FormData) => request<Voice>(`/api/voices/${id}/sample`, { method: "PUT", body: form }),
+  deleteVoice: (id: string, deleteGenerations = false) =>
+    request<void>(`/api/voices/${id}?delete_generations=${deleteGenerations}`, { method: "DELETE" }),
+  voiceAudioUrl: (id: string, kind: "reference" | "original" = "reference", version = "") =>
+    `/api/voices/${id}/audio?kind=${kind}${version ? `&v=${encodeURIComponent(version)}` : ""}`,
 };
+
+export const LANGUAGE_NAMES: Record<string, string> = {
+  en: "English",
+  ta: "Tamil",
+  hi: "Hindi",
+  si: "Sinhala",
+};
+
+export function formatDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = Math.round(seconds % 60);
+  return m ? `${m}:${String(s).padStart(2, "0")}` : `${seconds.toFixed(1)} s`;
+}
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

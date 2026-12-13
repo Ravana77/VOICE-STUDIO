@@ -170,3 +170,58 @@ code { font-family: var(--mono); font-size: 12.5px; background: var(--surface-2)
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Recorder ---------- */
+.recorder-stage { display: flex; align-items: center; gap: 22px; }
+.rec-button {
+  --level: 0;
+  width: 76px; height: 76px; border-radius: 50%; border: 0; cursor: pointer; flex: none;
+  display: grid; place-items: center; color: var(--accent-ink); background: var(--accent);
+  box-shadow: 0 0 0 calc(6px + var(--level) * 18px) var(--accent-soft);
+  transition: box-shadow 80ms, background 120ms;
+}
+.rec-button:hover { background: var(--accent-strong); }
+.rec-button:disabled { opacity: 0.4; cursor: default; box-shadow: none; }
+.rec-button.is-recording { background: var(--danger); box-shadow: 0 0 0 calc(6px + var(--level) * 18px) var(--danger-soft); }
+.rec-square { width: 22px; height: 22px; border-radius: 5px; background: #2a0d0d; }
+.rec-time { font-family: var(--font-display); font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rec-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); margin-right: 4px; animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: 0.2; } }
+
+.tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 18px; }
+.tab { height: 32px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); cursor: pointer; font-weight: 550; }
+.tab[aria-selected="true"] { background: var(--surface-3); color: var(--text); }
+
+.dropzone { border: 1.5px dashed var(--border-strong); border-radius: var(--radius); padding: 34px 20px; text-align: center; color: var(--text-2); cursor: pointer; transition: border-color 120ms, background 120ms; }
+.dropzone:hover, .dropzone.is-over { border-color: var(--accent); background: var(--accent-soft); }
+
+.textarea { min-height: 84px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-raised); border: 1px solid var(--border-strong); outline: none; resize: vertical; line-height: 1.5; }
+.textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.span-2 { grid-column: 1 / -1; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--text-2); cursor: pointer; font-weight: 500; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+.consent { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: var(--radius); background: var(--teal-soft); border: 1px solid rgba(95, 211, 196, 0.25); }
+.consent input { margin-top: 3px; accent-color: var(--teal); width: 16px; height: 16px; flex: none; }
+.read-aloud { padding: 14px 16px; border-radius: var(--radius); background: var(--bg-raised); border: 1px solid var(--border); font-size: 16px; line-height: 1.6; }
+
+/* ---------- Voice cards ---------- */
+.voice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.voice-card { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.voice-card-top { display: flex; align-items: center; gap: 12px; }
+.play { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--surface-3); color: var(--text); cursor: pointer; display: grid; place-items: center; flex: none; }
+.play:hover { background: var(--accent); color: var(--accent-ink); }
+.play.is-playing { background: var(--accent); color: var(--accent-ink); }
+.voice-name { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+
+/* ---------- Dialog ---------- */
+.dialog-backdrop { position: fixed; inset: 0; background: rgba(5, 6, 8, 0.66); display: grid; place-items: center; z-index: 40; padding: 20px; }
+.dialog { width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8); }
+.dialog-head { padding: 18px 22px 0; }
+.dialog-body { padding: 16px 22px; }
+.dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0 22px 20px; }
+.toast-msg { padding: 12px 16px; border-radius: var(--radius); background: var(--surface-3); border: 1px solid var(--border-strong); box-shadow: var(--shadow); }

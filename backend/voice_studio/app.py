@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, db
-from .api import collections, settings, system
+from .api import collections, settings, system, voices
 from .config import Config, ensure_dirs, load_config
 
 NOT_BUILT_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Voice Studio</title></head>
@@ -41,6 +41,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     app.include_router(system.router)
     app.include_router(settings.router)
     app.include_router(collections.router)
+    app.include_router(voices.router)
 
     dist = cfg.frontend_dist
     index = dist / "index.html"
