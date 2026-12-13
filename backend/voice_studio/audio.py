@@ -156,7 +156,9 @@ def read_wav(path: Path) -> tuple[np.ndarray, int]:
 
 def write_wav(path: Path, audio: np.ndarray, sample_rate: int) -> float:
     """Save float audio (-1..1) as 16-bit mono WAV. Returns the duration in seconds."""
-    audio = np.asarray(audio, dtype=np.float32).reshape(-1)
+    audio = np.nan_to_num(np.asarray(audio, dtype=np.float32).reshape(-1), nan=0.0, posinf=1.0, neginf=-1.0)
+    if audio.size == 0:
+        raise AudioError("The speech engine returned no audio.")
     pcm = (np.clip(audio, -1.0, 1.0) * 32767.0).astype("<i2")
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".part")

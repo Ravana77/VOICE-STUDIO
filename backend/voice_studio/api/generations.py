@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import library
+from .. import library, maintenance
 from ..audio import AudioError, export_mp3
 from ..config import Config
 from ..engines import get_engine
@@ -97,6 +97,8 @@ def _title(text: str) -> str:
 
 
 def _create(conn: sqlite3.Connection, manager: JobManager, body: GenerationIn) -> GenerationOut:
+    if maintenance.disk_free_bytes(manager.cfg.generations_dir) < maintenance.LOW_DISK_BYTES:
+        raise HTTPException(status_code=507, detail="The disk is almost full. Free some space, or delete old clips in History, then try again.")
     if not library.valid_id(body.voice_id):
         raise HTTPException(status_code=404, detail="Voice not found")
     voice = conn.execute("SELECT * FROM voices WHERE id = ?", (body.voice_id,)).fetchone()

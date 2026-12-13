@@ -56,3 +56,17 @@ cd ../frontend && npm ci && npm run build   # type-check + production build
 | GPU speed and VRAM on the RTX 3050 (4 GB) | **Not tested**: needs the laptop |
 | `setup.ps1 -SpeechEngine`, `download-model.ps1` on Windows | **Not tested**: needs the laptop |
 | UI looked at in a real browser | **Not done**: no browser binary on the cloud computer |
+
+## Milestone 5 results (13 Dec 2026, cloud)
+
+| Check | Result |
+|---|---|
+| Backend tests | 54 passed |
+| Long text split at paragraphs and sentences, nothing lost or reordered | Passed (English, Hindi with danda, Tamil) |
+| Very long sentence with no punctuation, and one very long word | Passed |
+| A 5,000-character script generates and joins (test tone engine) | Passed |
+| GPU memory failure partway: CPU retry carries on from the failed part | Passed (simulated) |
+| Startup tidy-up removes crash leftovers and keeps real data and unknown files | Passed |
+| Clip whose audio file went missing is marked so it can be regenerated | Passed |
+| New clips refused with a clear message when the disk is almost full | Passed (simulated) |
+| Sinhala | **Not built**: no suitable open model; still research |

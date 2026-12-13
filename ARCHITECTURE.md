@@ -82,10 +82,16 @@ voice-studio/
 ## Audio pipeline
 
 1. Upload or browser recording (WebM/Opus, WAV, MP3, M4A, FLAC accepted; 50 MB cap).
-2. ffmpeg decodes, converts to mono 24 kHz WAV, trims silence, loudness-normalises.
+2. ffmpeg decodes, converts to mono 24 kHz WAV and trims silence; loudness is evened out in numpy
+   (RMS -20 dBFS, peak -1 dBFS). ffmpeg's loudnorm was dropped because it hung on some FLAC files.
 3. Reference length checked: 5–15 s recommended, 3 s minimum, longer clips trimmed.
 4. The user types (or later, auto-transcribes) the exact words in the clip; F5-style models need this.
-5. Output saved as 24 kHz 16-bit WAV; MP3 made with ffmpeg on download.
+5. Text over 500 characters is split at paragraph and sentence ends (`text.py`), each part is
+   generated in turn and joined with short pauses (`synth.py`). Progress counts parts; a GPU
+   memory failure retries on the CPU from the part that failed.
+6. Output saved as 24 kHz 16-bit WAV; MP3 made with ffmpeg on first download and cached.
+7. On startup, leftovers from a crash (temporary files, clips or voice folders with no database
+   entry) are removed, but only inside the app's data folder and only names the app itself uses.
 
 ## Security and consent
 
@@ -93,7 +99,8 @@ voice-studio/
 - Every new voice requires ticking an authorisation statement (own voice, permission, licensed, or synthetic).
 - Uploads validated by content (ffprobe), not file extension; size limits enforced.
 - Deleting a voice removes its recordings from disk, not only the database row.
-- No telemetry, no uploads. Model downloads happen only in an explicit setup step.
+- No telemetry, no uploads. Model downloads happen only when the owner asks (script or Settings button).
+- The inference worker runs with `HF_HUB_OFFLINE=1` and loads every model file by path from `models/`.
 
 ## Memory and storage estimates (documented, not yet measured)
 
@@ -121,3 +128,6 @@ measured in Milestone 4 before any claim is made.
 | First engine | F5-TTS family | Fits 4 GB, covers English (F5) and Tamil/Hindi (IndicF5) |
 | Audio tools | ffmpeg | Free, handles every browser format and MP3 export |
 | Port | 8750 | Uncommon, avoids clashes with dev servers |
+| Freeing memory | Stop the worker process | The only way to be sure every byte of GPU memory is returned |
+| Long text | Split in Voice Studio, not only in the engine | Real progress, flat memory, and a CPU retry that keeps finished parts |
+| Cloud testing of F5-TTS | Random stand-in weights (`tests/tools/fake_f5_models.py`) | Hugging Face is blocked there; checks the wiring and timing, not the voice |

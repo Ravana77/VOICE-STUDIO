@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from . import __version__, db
 from .api import collections, engines, generations, settings, system, voices
 from .jobs import JobManager, mark_interrupted
+from .maintenance import tidy
 from .config import Config, ensure_dirs, load_config
 
 NOT_BUILT_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Voice Studio</title></head>
@@ -28,6 +29,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     try:
         db.migrate(conn)
         mark_interrupted(conn)
+        tidy(cfg, conn)
     finally:
         conn.close()
 

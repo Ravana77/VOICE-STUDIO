@@ -6,38 +6,49 @@ Record or upload an **authorised** voice sample, save it as a reusable voice pro
 any text, and generate speech in that voice on your own computer, with no paid APIs and no
 cloud services.
 
-> **Status: Milestone 2 (foundation) done.** The app starts and its pages, settings and collections work.
-> Voice recording comes in Milestone 3 and real speech generation in Milestone 4.
+> **Status: Milestones 1 to 5 built and tested on a cloud computer. Not yet tried on the laptop.**
+> The whole app works with a built-in test tone. F5-TTS has been run end to end, but only with
+> stand-in random weights, because the real model couldn't be downloaded there. Nobody has heard
+> real cloned speech from Voice Studio yet; that's the first laptop test.
 
-## Planned features
+## Features
 
-- Voice library with profiles, collections and consent confirmation
-- Microphone recording and file upload
-- Text-to-speech studio with saved voices
-- WAV and MP3 download, generation history
-- Runs offline at `http://127.0.0.1:8750` after setup
+- Voice library with profiles, collections, search and filters, and a consent confirmation for every new voice
+- Microphone recording in the browser, or upload WAV, MP3, FLAC, OGG, WebM or M4A
+- Studio: pick a voice, type up to 5,000 characters, adjust speed, quality steps and variation seed
+- Background generation with progress and cancel; long text is split at sentence ends and joined
+- Play, regenerate, rename, download as WAV or MP3, and delete clips in History
+- Runs offline at `http://127.0.0.1:8750` once the model is downloaded; nothing is uploaded
 
-## Languages (planned, not yet tested)
+## Languages
 
-| Language | Plan | Status |
+| Language | Engine | Status |
 |---|---|---|
-| English (incl. Indian and Sri Lankan accents via the reference clip) | F5-TTS | Planned |
-| Tamil, Hindi | IndicF5 | Planned |
-| Sinhala | Experimental only; no suitable open cloning model yet | Research |
+| English (accents follow the voice sample) | F5-TTS | Built; real model untested |
+| Tamil, Hindi | IndicF5 | Planned, not started |
+| Sinhala | None suitable yet | Research only; not offered in the app |
+
+The F5-TTS model weights are licensed CC-BY-NC-4.0: **personal, non-commercial use only**.
 
 ## Target hardware
 
-Windows laptop, NVIDIA RTX 3050 Laptop GPU (4 GB expected, to be confirmed), 16 GB RAM.
+Windows laptop, NVIDIA RTX 3050 Laptop GPU (4 GB), 16 GB RAM. GPU speed and memory use
+haven't been measured yet. If the graphics card runs out of memory, Voice Studio finishes the
+clip on the processor and says so.
 Run `scripts/check_hardware.ps1` to check yours.
 
 ## Run it on Windows
 
-Needs Python 3.10–3.12 and Node.js LTS installed.
+Needs Python 3.10–3.12, Node.js LTS and ffmpeg (`winget install Gyan.FFmpeg`). About 20 GB free disk.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\setup.ps1   # first time only
-powershell -ExecutionPolicy Bypass -File .\start.ps1   # opens http://127.0.0.1:8750
+powershell -ExecutionPolicy Bypass -File .\setup.ps1 -SpeechEngine   # first time: app, PyTorch CUDA, F5-TTS
+powershell -ExecutionPolicy Bypass -File .\download-model.ps1        # once: the speech model, about 1.4 GB
+powershell -ExecutionPolicy Bypass -File .\start.ps1                 # opens http://127.0.0.1:8750
 ```
+
+Without `-SpeechEngine`, the app still runs with a test tone in place of speech. Everything
+is installed inside this folder (`.venv`, `models`, `data`); nothing system-wide.
 
 ## Documents
 

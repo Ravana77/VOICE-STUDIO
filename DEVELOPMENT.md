@@ -44,10 +44,12 @@ next interval. `main` only receives work that has been verified.
   from the cloud computer), so no real speech has been heard yet.
 - **Done when:** the owner generates speech in a saved voice on the laptop, offline.
 
-### Milestone 5 — Quality and reliability (about 2 checkpoints)
+### Milestone 5 — Quality and reliability ✅ (tested in the cloud)
 - Long text splitting, interrupted jobs, restart recovery, low-VRAM fallback to CPU with a clear message.
 - Format tests, cleanup on delete, idle model unloading.
-- Sinhala experiment (clearly labelled, off by default).
+- Sinhala experiment (clearly labelled, off by default). *(Not built: no model to experiment with yet; see MODEL_COMPARISON.md.)*
+- Done: sentence-aware long text splitting, CPU retry that keeps finished parts, startup tidy-up,
+  missing-audio detection, low-disk refusal, guarded WAV writing.
 
 ### Milestone 6 — Windows install and release (about 1–2 checkpoints)
 - `setup.ps1` (project-local venv, PyTorch CUDA wheel, ffmpeg check), `start.ps1`.

@@ -21,6 +21,7 @@ def run(requests, events, models_dir: str) -> None:  # pragma: no cover - runs i
     from .audio import write_wav
     from .engines import SynthesisRequest, get_engine
     from .engines.devices import free_gpu_memory, is_out_of_memory
+    from .synth import LongSynthesis
 
     loaded = None  # engine currently holding memory
     unload_after = 600.0
@@ -66,13 +67,14 @@ def run(requests, events, models_dir: str) -> None:  # pragma: no cover - runs i
                 reference_text=job.get("reference_text", ""),
                 settings=job.get("settings", {}),
             )
+            long_job = LongSynthesis(request)
             events.put({"type": "phase", "job_id": job_id, "phase": "loading"})
             try:
                 engine.load(device)
                 loaded = engine
                 events.put({"type": "status", "loaded": job["engine_id"], "device": device})
                 events.put({"type": "phase", "job_id": job_id, "phase": "generating"})
-                result = engine.synthesize(request, progress)
+                audio, sample_rate = long_job.run(engine, progress)
             except Exception as exc:
                 if device == "cuda" and is_out_of_memory(exc) and job.get("device_preference", "auto") == "auto":
                     # Not enough graphics memory: free it and try once more on the processor.
@@ -85,10 +87,10 @@ def run(requests, events, models_dir: str) -> None:  # pragma: no cover - runs i
                     engine.load("cpu")
                     loaded = engine
                     events.put({"type": "status", "loaded": job["engine_id"], "device": "cpu"})
-                    result = engine.synthesize(request, progress)
+                    audio, sample_rate = long_job.run(engine, progress)  # carries on from the part that failed
                 else:
                     raise
-            duration = write_wav(Path(job["out_path"]), result.audio, result.sample_rate)
+            duration = write_wav(Path(job["out_path"]), audio, sample_rate)
             events.put({
                 "type": "done", "job_id": job_id, "duration_s": round(duration, 2),
                 "device": device, "note": note, "elapsed_s": round(time.monotonic() - started, 2),
