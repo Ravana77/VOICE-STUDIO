@@ -6,7 +6,8 @@ Record or upload an **authorised** voice sample, save it as a reusable voice pro
 any text, and generate speech in that voice on your own computer, with no paid APIs and no
 cloud services.
 
-> **Status: Milestone 1 (feasibility audit) complete. The application is not built yet.**
+> **Status: Milestone 2 (foundation) done.** The app starts and its pages, settings and collections work.
+> Voice recording comes in Milestone 3 and real speech generation in Milestone 4.
 
 ## Planned features
 
@@ -29,11 +30,21 @@ cloud services.
 Windows laptop, NVIDIA RTX 3050 Laptop GPU (4 GB expected, to be confirmed), 16 GB RAM.
 Run `scripts/check_hardware.ps1` to check yours.
 
+## Run it on Windows
+
+Needs Python 3.10–3.12 and Node.js LTS installed.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup.ps1   # first time only
+powershell -ExecutionPolicy Bypass -File .\start.ps1   # opens http://127.0.0.1:8750
+```
+
 ## Documents
 
 - [MODEL_COMPARISON.md](MODEL_COMPARISON.md): which speech models were considered and why F5-TTS was chosen
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the app is put together
 - [DEVELOPMENT.md](DEVELOPMENT.md): roadmap and milestones
+- [TESTING.md](TESTING.md): what has been tested, and where
 
 ## Responsible use
 

@@ -1,0 +1,141 @@
+// Typed client for the local Voice Studio backend.
+
+export interface Health { status: string; version: string }
+
+export interface GpuStatus {
+  available: boolean;
+  source: string | null;
+  name?: string;
+  vram_total_mb?: number;
+  vram_free_mb?: number;
+  driver_version?: string;
+  cuda_version?: string;
+  error?: string;
+}
+
+export interface SystemInfo {
+  version: string;
+  schema_version: number;
+  platform: { os: string; python: string; machine: string };
+  gpu: GpuStatus;
+  tools: Record<string, boolean>;
+  storage: {
+    data_dir: string;
+    voices_bytes: number;
+    generations_bytes: number;
+    exports_bytes: number;
+    models_bytes: number;
+    database_bytes: number;
+    disk_free_bytes: number;
+    disk_total_bytes: number;
+  };
+  network: { host: string; port: number; local_only: boolean };
+}
+
+export interface SettingSpec {
+  key: string;
+  label: string;
+  kind: "number" | "choice";
+  default: number | string;
+  minimum: number | null;
+  maximum: number | null;
+  step: number | null;
+  choices: string[];
+  help: string;
+}
+
+export interface EngineInfo {
+  id: string;
+  name: string;
+  description: string;
+  languages: string[];
+  sample_rate: number;
+  licence: string;
+  commercial_use: boolean;
+  needs_reference_text: boolean;
+  is_test_engine: boolean;
+  experimental: boolean;
+  settings: SettingSpec[];
+  loaded: boolean;
+}
+
+export interface AppSettings {
+  default_output_format: "wav" | "mp3";
+  default_language: "en" | "ta" | "hi" | "si";
+  default_engine: string;
+  default_speed: number;
+  device_preference: "auto" | "cuda" | "cpu";
+  unload_model_after_minutes: number;
+  mp3_bitrate_kbps: 96 | 128 | 192 | 256 | 320;
+}
+
+export interface Collection {
+  id: string;
+  name: string;
+  description: string;
+  created_at: string;
+  voice_count: number;
+}
+
+export interface Stats { voices: number; collections: number; generations: number }
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+function describe(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((d) => (typeof d === "object" && d && "msg" in d ? String((d as { msg: unknown }).msg) : String(d)))
+      .join("; ");
+  }
+  return "Something went wrong";
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach Voice Studio. Is the app still running?");
+  }
+  if (res.status === 204) return undefined as T;
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, describe((body as { detail?: unknown }).detail));
+  return body as T;
+}
+
+export const api = {
+  health: () => request<Health>("/api/health"),
+  system: () => request<SystemInfo>("/api/system"),
+  stats: () => request<Stats>("/api/stats"),
+  engines: () => request<EngineInfo[]>("/api/engines"),
+  languages: () => request<Record<string, string>>("/api/settings/languages"),
+  settings: () => request<AppSettings>("/api/settings"),
+  updateSettings: (patch: Partial<AppSettings>) =>
+    request<AppSettings>("/api/settings", { method: "PATCH", body: JSON.stringify(patch) }),
+  collections: () => request<Collection[]>("/api/collections"),
+  createCollection: (name: string, description = "") =>
+    request<Collection>("/api/collections", { method: "POST", body: JSON.stringify({ name, description }) }),
+  updateCollection: (id: string, patch: { name?: string; description?: string }) =>
+    request<Collection>(`/api/collections/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteCollection: (id: string) => request<void>(`/api/collections/${id}`, { method: "DELETE" }),
+};
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
+}

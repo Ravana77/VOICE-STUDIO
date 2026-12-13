@@ -11,14 +11,14 @@ next interval. `main` only receives work that has been verified.
 
 ## Milestones
 
-### Milestone 1 — Feasibility and environment audit ✅ (this checkpoint)
+### Milestone 1 — Feasibility and environment audit ✅
 - Repository access verified (private repo, push access).
 - Model research and comparison: `MODEL_COMPARISON.md`.
 - Architecture and storage/memory estimates: `ARCHITECTURE.md`.
 - Hardware check script for the laptop: `scripts/check_hardware.ps1`.
 - **Open item:** owner runs the hardware script and shares the result (VRAM, free disk, driver/CUDA).
 
-### Milestone 2 — Application foundation (about 2–3 checkpoints)
+### Milestone 2 — Application foundation ✅ (tested in the cloud; Windows scripts untested)
 - Backend skeleton: FastAPI app, config, SQLite schema and migrations, data folders.
 - `mock` speech engine so the whole app works and is testable without a GPU.
 - Frontend skeleton: Vite + React + TypeScript, dark design system, navigation
@@ -70,3 +70,16 @@ run setup and a test generation on the laptop and report back.
 - No scheduled or unattended jobs.
 - The development assistant can't read the Claude usage meter; the owner checks
   Settings > Usage at each checkpoint.
+
+## Project layout
+
+```
+backend/voice_studio/   FastAPI app: config, db (SQLite + migrations), settings, engines/, api/
+backend/tests/          pytest suite
+frontend/src/           React + TypeScript UI (pages/, components/, styles.css design system)
+setup.ps1, start.ps1    Windows setup and start
+scripts/                helper scripts (hardware check)
+```
+
+Development mode: run `python -m voice_studio --no-browser` (with `PYTHONPATH=backend`) and
+`npm run dev` in `frontend`; Vite on port 5173 forwards `/api` to the backend on 8750.
