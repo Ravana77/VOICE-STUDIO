@@ -128,7 +128,7 @@ def test_envelope_vector_matches_shared_file():
     """The JavaScript side decrypts this same vector (shared/test-vectors/link-v1.json)."""
     from pathlib import Path
 
-    vec = json.loads((Path(__file__).resolve().parents[2] / "shared/test-vectors/link-v1.json").read_text())
+    vec = json.loads((Path(__file__).resolve().parents[2] / "shared/test-vectors/link-v1.json").read_text(encoding="utf-8"))
     header, body = open_sealed(unb64url(vec["key"]), unb64url(vec["sealed"]))
     assert header == vec["header"] and body == vec["body"].encode()
     if "sealed_by_js" in vec:

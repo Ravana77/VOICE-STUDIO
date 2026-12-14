@@ -10,6 +10,11 @@ on:
   push:
     paths: [".github/windows-e2e-trigger"]
   workflow_dispatch:
+    inputs:
+      skip_indic:
+        description: "Skip the Tamil and Hindi job (when it already passed for this code)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write  # only to attach the Windows packages to the draft release
@@ -235,6 +240,7 @@ jobs:
           }
 
   indic:
+    if: ${{ !inputs.skip_indic }}
     runs-on: windows-2022
     timeout-minutes: 90
     defaults:

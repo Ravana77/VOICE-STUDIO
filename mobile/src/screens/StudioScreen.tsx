@@ -134,8 +134,11 @@ export default function StudioScreen() {
           Clips are made by Voice Studio on your computer. Link it to start making clips.
         </Notice>
       ) : connection.state === "offline" || connection.state === "refused" ? (
-        <Notice kind="warn">{connection.state === "refused" ? connection.message : "Your computer can't be reached right now. You can still write clips; they'll be made when it's back."}</Notice>
-      ) : null}
+        <Notice kind="warn">{connection.state === "refused" ? connection.message
+          : `${computer.name} can't be reached right now (last reached ${ago(computer.last_ok_at)}). You can still write clips; they'll be made when it's back on the same Wi-Fi with Voice Studio open.`}</Notice>
+      ) : (
+        <Body small muted>{connection.state === "online" ? `Connected to ${computer.name}.` : `Checking ${computer.name}…`}</Body>
+      )}
 
       <SectionLabel>Voice</SectionLabel>
       <Chips label="Voice" options={usable.map((v) => ({ value: v.id, label: v.name }))} value={voiceId} onChange={setVoiceId} />
