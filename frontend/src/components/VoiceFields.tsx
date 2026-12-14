@@ -31,7 +31,7 @@ export default function VoiceFields({ draft, onChange, collections, showRefText 
       </label>
       <label className="field">
         <span className="field-label">Language</span>
-        <select className="select" value={draft.language} onChange={(e) => set("language", e.target.value)}>
+        <select aria-label="Language" className="select" value={draft.language} onChange={(e) => set("language", e.target.value)}>
           {Object.entries(LANGUAGE_NAMES).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
         </select>
       </label>
@@ -41,7 +41,7 @@ export default function VoiceFields({ draft, onChange, collections, showRefText 
       </label>
       <label className="field">
         <span className="field-label">Voice type <span className="field-help">(optional)</span></span>
-        <select className="select" value={draft.gender_label} onChange={(e) => set("gender_label", e.target.value)}>
+        <select aria-label="Voice type" className="select" value={draft.gender_label} onChange={(e) => set("gender_label", e.target.value)}>
           <option value="">Not set</option>
           <option value="Female">Female</option>
           <option value="Male">Male</option>

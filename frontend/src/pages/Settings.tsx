@@ -65,20 +65,20 @@ export default function Settings() {
             <div className="form-grid">
               <label className="field">
                 <span className="field-label">Output format</span>
-                <select className="select" value={draft.default_output_format} onChange={(e) => set("default_output_format", e.target.value as AppSettings["default_output_format"])}>
+                <select aria-label="Output format" className="select" value={draft.default_output_format} onChange={(e) => set("default_output_format", e.target.value as AppSettings["default_output_format"])}>
                   <option value="wav">WAV (best quality)</option>
                   <option value="mp3">MP3 (smaller files)</option>
                 </select>
               </label>
               <label className="field">
                 <span className="field-label">MP3 quality</span>
-                <select className="select" value={draft.mp3_bitrate_kbps} onChange={(e) => set("mp3_bitrate_kbps", Number(e.target.value) as AppSettings["mp3_bitrate_kbps"])}>
+                <select aria-label="MP3 quality" className="select" value={draft.mp3_bitrate_kbps} onChange={(e) => set("mp3_bitrate_kbps", Number(e.target.value) as AppSettings["mp3_bitrate_kbps"])}>
                   {[96, 128, 192, 256, 320].map((b) => <option key={b} value={b}>{b} kbps</option>)}
                 </select>
               </label>
               <label className="field">
                 <span className="field-label">Default language</span>
-                <select className="select" value={draft.default_language} onChange={(e) => set("default_language", e.target.value as AppSettings["default_language"])}>
+                <select aria-label="Default language" className="select" value={draft.default_language} onChange={(e) => set("default_language", e.target.value as AppSettings["default_language"])}>
                   {Object.entries(languages.data ?? {}).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
                 </select>
               </label>
@@ -89,7 +89,7 @@ export default function Settings() {
               </label>
               <label className="field">
                 <span className="field-label">Run models on</span>
-                <select className="select" value={draft.device_preference} onChange={(e) => set("device_preference", e.target.value as AppSettings["device_preference"])}>
+                <select aria-label="Run models on" className="select" value={draft.device_preference} onChange={(e) => set("device_preference", e.target.value as AppSettings["device_preference"])}>
                   <option value="auto">Automatic (graphics card if possible)</option>
                   <option value="cuda">Graphics card (NVIDIA)</option>
                   <option value="cpu">Processor only (slower)</option>
@@ -97,7 +97,7 @@ export default function Settings() {
               </label>
               <label className="field">
                 <span className="field-label">Free graphics memory after</span>
-                <select className="select" value={draft.unload_model_after_minutes} onChange={(e) => set("unload_model_after_minutes", Number(e.target.value))}>
+                <select aria-label="Free graphics memory after" className="select" value={draft.unload_model_after_minutes} onChange={(e) => set("unload_model_after_minutes", Number(e.target.value))}>
                   <option value={0}>Each generation</option>
                   {[5, 10, 30, 60].map((m) => <option key={m} value={m}>{m} idle minutes</option>)}
                 </select>

@@ -18,7 +18,7 @@ function SettingControl({ spec, value, onChange }: { spec: SettingSpec; value: n
     return (
       <label className="field">
         <span className="field-label">{spec.label}</span>
-        <select className="select" value={String(value)} onChange={(e) => onChange(e.target.value)}>
+        <select aria-label={spec.label} className="select" value={String(value)} onChange={(e) => onChange(e.target.value)}>
           {spec.choices.map((c) => <option key={c}>{c}</option>)}
         </select>
         {spec.help && <span className="field-help">{spec.help}</span>}
@@ -241,13 +241,13 @@ export default function Studio() {
           <section className="card card-pad stack">
             <label className="field">
               <span className="field-label">Voice</span>
-              <select className="select" value={voiceId} onChange={(e) => setVoiceId(e.target.value)}>
+              <select aria-label="Voice" className="select" value={voiceId} onChange={(e) => setVoiceId(e.target.value)}>
                 {usable.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </label>
             <label className="field">
               <span className="field-label">Language</span>
-              <select className="select" value={language} onChange={(e) => setLanguage(e.target.value)}>
+              <select aria-label="Language" className="select" value={language} onChange={(e) => setLanguage(e.target.value)}>
                 {languageChoices.map((l) => {
                   const any = (engines.data ?? []).some((e) => supports(e, l));
                   return (
@@ -263,7 +263,7 @@ export default function Studio() {
             </label>
             <label className="field">
               <span className="field-label">Speech engine</span>
-              <select className="select" value={engine && supports(engine, language) ? engineId : ""} onChange={(e) => setEngineId(e.target.value)}>
+              <select aria-label="Speech engine" className="select" value={engine && supports(engine, language) ? engineId : ""} onChange={(e) => setEngineId(e.target.value)}>
                 {!enginesForLanguage.length && <option value="">None for this language</option>}
                 {enginesForLanguage.map((e) => (
                   <option key={e.id} value={e.id}>

@@ -60,7 +60,8 @@ engine (English → `f5-en`, Tamil/Hindi → `indicf5`, Sinhala → experimental
 - `voices`: id, name, description, language, accent, gender_label, ref_text, consent_confirmed_at, created_at, updated_at
 - `voice_recordings`: id, voice_id, original_path, reference_path, duration_s, sample_rate
 - `collections`, `voice_collections` (many-to-many)
-- `generations`: id, voice_id, engine_id, text, language, settings_json, wav_path, duration_s, status, error, created_at
+- `generations`: id, voice_id, engine_id, text, language, settings_json, wav_path, duration_s, status, error, created_at, request_id
+- `voices.request_id` and `generations.request_id` (database version 3) hold the phone's request id under a unique index, so a request the phone sends twice after a lost reply returns the first result instead of a second voice or clip
 - `settings`: key/value
 
 Original uploads are kept untouched so profiles can be rebuilt when the engine changes.
@@ -130,6 +131,11 @@ Full design: [MOBILE.md](MOBILE.md).
 - `voice_studio/phone_link.py`: pairing store (`data/phone_link.json`, at most 8 phones, a random
   32-byte key each) and a second Uvicorn server on `0.0.0.0:8751`, started only when the link is on.
   It serves `POST /link/v1` and `GET /link/hello`, nothing else.
+- Pairing: "Link a phone" makes a new device entry with a random key and shows it as a QR code.
+  The entry is pending until the phone's first good request and expires 10 minutes after it was
+  made; the web app closes the code when the phone links or the code expires. Requests from
+  addresses outside the local network (private, link-local, loopback and VPN ranges) are refused.
+  The link's on/off state is kept in `data/phone_link.json` and restored when the app restarts.
 - Envelope: 24-byte nonce + NaCl secretbox of a frame (4-byte header length, JSON header, body).
   The header carries method, path, timestamp, a request id and multipart details.
 - Checks: unknown phone or failed decryption gets 401; a reused request id or a clock more than 5
@@ -149,6 +155,7 @@ Full design: [MOBILE.md](MOBILE.md).
 | Frontend | React + TypeScript + Vite, built to static files | Rich audio UI; served by the backend so the user runs one command |
 | Inference | Separate worker process | OOM or crash can't take down the app |
 | First engine | F5-TTS family | Fits 4 GB, covers English (F5) and Tamil/Hindi (IndicF5) |
+| IndicF5 network | F5-TTS 1.x code with the first release's settings (no text padding mask, position encoding on one head) | IndicF5 was trained on the first release; the 1.x defaults load the same weights but garble the speech |
 | Audio tools | ffmpeg | Free, handles every browser format and MP3 export |
 | Port | 8750 | Uncommon, avoids clashes with dev servers |
 | Freeing memory | Stop the worker process | The only way to be sure every byte of GPU memory is returned |
@@ -157,3 +164,4 @@ Full design: [MOBILE.md](MOBILE.md).
 | Phone app | React Native + Expo, own library, speech made on the computer | Shares TypeScript with the web app; native recording, playback, keys and files; models too large for phones |
 | Phone to computer | Encrypted requests over plain HTTP on the home network | No certificates to manage on a home PC; NaCl secretbox gives secrecy and integrity; no cloud relay |
 | Moving voices | `.vsvoice` file | Works by any transfer the owner picks, with no server or account |
+| Speech on the phone | Not in 0.2.0 | Cloning measured at 14 to 40 times slower than real time on a 4-core ARM64 server; the Sinhala voice would be fast enough (see MOBILE_IMPLEMENTATION.md) |
