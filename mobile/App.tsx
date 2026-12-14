@@ -9,7 +9,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { Db } from "./src/db/db";
 import { openDb } from "./src/db/expoDb";
 import { getPrefs, type AppPrefs } from "./src/db/repo";
-import { createExpoStore } from "./src/files/expoStore";
+import { clearTempCopies, createExpoStore } from "./src/files/expoStore";
 import type { FileStore } from "./src/files/store";
 import type { RootParams, TabParams } from "./src/nav";
 import { AppProvider, useApp } from "./src/state/app";
@@ -111,6 +111,7 @@ export default function App() {
     (async () => {
       const db = await openDb();
       const files = createExpoStore();
+      clearTempCopies();
       setReady({ db, files, prefs: await getPrefs(db) });
     })().catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, []);

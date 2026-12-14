@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write  # only to attach the Windows packages to the draft release
 
 env:
   SAMPLE_A_TEXT: "The weather was calm this morning, so we walked along the river and talked about music."
@@ -39,20 +39,38 @@ jobs:
       - name: Install ffmpeg
         run: choco install ffmpeg -y --no-progress
 
-      - name: Build the release zip and unpack it like a user would
+      - name: Build the portable zip and the installer, then install like a user would
         run: |
           cd frontend; npm ci --no-audit --no-fund; npm run build; cd ..
           python scripts\make_release.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $zip = Get-ChildItem dist\VoiceStudio-*-windows.zip | Select-Object -First 1
-          Write-Host "Release zip: $($zip.Name) $([math]::Round($zip.Length / 1KB)) KB"
+          Write-Host "Portable zip: $($zip.Name) $([math]::Round($zip.Length / 1KB)) KB"
           Expand-Archive $zip.FullName -DestinationPath "$env:RUNNER_TEMP\unzipped"
-          $vs = (Get-ChildItem "$env:RUNNER_TEMP\unzipped" -Directory | Select-Object -First 1).FullName
+          $src = (Get-ChildItem "$env:RUNNER_TEMP\unzipped" -Directory | Select-Object -First 1).FullName
+          $version = (Select-String -Path backend\voice_studio\__init__.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value
+          choco install innosetup -y --no-progress | Out-Null
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc /Qp "/DAppVersion=$version" "/DSourceDir=$src" "/Odist" installer\VoiceStudio.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $exe = Get-ChildItem dist\VoiceStudio-*-windows-setup.exe | Select-Object -First 1
+          Write-Host "Installer: $($exe.Name) $([math]::Round($exe.Length / 1KB)) KB"
+          Get-FileHash dist\*.zip, dist\*.exe -Algorithm SHA256 | ForEach-Object { "{0}  {1}" -f $_.Hash.ToLower(), (Split-Path $_.Path -Leaf) } | Tee-Object dist\SHA256SUMS-windows.txt
+          $vs = "$env:RUNNER_TEMP\Voice Studio"
+          $t = Get-Date
+          Start-Process -Wait -FilePath $exe.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER',"/DIR=`"$vs`"","/LOG=`"$env:RUNNER_TEMP\install.log`""
+          Write-Host "Installed in $([math]::Round(((Get-Date) - $t).TotalSeconds, 1)) s"
+          $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Voice Studio"
+          Get-ChildItem $menu | ForEach-Object { Write-Host "Start menu: $($_.Name)" }
+          if (-not (Test-Path "$vs\Voice Studio.cmd") -or -not (Test-Path "$menu\Voice Studio.lnk")) { Write-Host "Installer didn't put the app or its shortcut in place"; exit 1 }
+          $a = (Get-ChildItem $src -Recurse -File).Count; $b = (Get-ChildItem $vs -Recurse -File | Where-Object { $_.Name -notlike 'unins*' }).Count
+          Write-Host "Files in the portable zip: $a, installed: $b"
+          if ($a -ne $b) { exit 1 }
           "VS=$vs" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "VOICE_STUDIO_DATA_DIR=$vs\data" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "PY=$vs\.venv\Scripts\python.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: setup.ps1 from the unpacked zip (speech engine, processor only)
+      - name: setup.ps1 in the installed app (speech engine, processor only)
         run: |
           cd $env:VS
           $t = Get-Date
@@ -62,7 +80,7 @@ jobs:
 
       - name: Backend tests on Windows (the installed packages)
         run: |
-          & $env:PY -m pip install -r backend\requirements-dev.txt playwright --quiet
+          & $env:PY -m pip install -r backend\requirements-dev.txt playwright psutil --quiet
           cd backend
           $env:VOICE_STUDIO_DATA_DIR = ""
           & $env:PY -m pytest -q
@@ -108,9 +126,16 @@ jobs:
       - name: Start Voice Studio, real speech, similarity, formats, security, browser
         run: |
           cd $env:VS
+          $t0 = Get-Date
           $server = Start-Process powershell -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','.\start.ps1','-NoBrowser' `
             -RedirectStandardOutput "$env:RUNNER_TEMP\server.log" -RedirectStandardError "$env:RUNNER_TEMP\server.err.log"
-          Start-Sleep -Seconds 5
+          $startup = $null
+          for ($i = 0; $i -lt 240; $i++) {
+            try { $p = (Get-Content "$env:VOICE_STUDIO_DATA_DIR\server.json" -Raw -ErrorAction Stop | ConvertFrom-Json).port
+                  if ((Invoke-RestMethod "http://127.0.0.1:$p/api/health" -TimeoutSec 2).status -eq 'ok') { $startup = ((Get-Date) - $t0).TotalSeconds; break } } catch { }
+            Start-Sleep -Milliseconds 250
+          }
+          Write-Host "Start-up to ready: $([math]::Round($startup, 1)) s"
           cd $env:GITHUB_WORKSPACE
           $fail = 0
           & $env:PY scripts\e2e_check.py --sample "$env:RUNNER_TEMP\a.wav" --sample-text $env:SAMPLE_A_TEXT --out qa-out --transcribe --sinhala
@@ -126,6 +151,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { $fail++ }
           & $env:PY scripts\qa\qa_ui.py --mic-wav "$env:RUNNER_TEMP\mic.wav" --mic-text $env:MIC_TEXT `
             --upload "$env:RUNNER_TEMP\b.mp3" --upload-text $env:SAMPLE_B_TEXT --out qa-out
+          if ($LASTEXITCODE -ne 0) { $fail++ }
+
+          & $env:PY scripts\qa\qa_perf.py --voice "$env:RUNNER_TEMP\a.wav" --voice-text $env:SAMPLE_A_TEXT --startup-s ([math]::Round($startup, 1)) --out qa-out
           if ($LASTEXITCODE -ne 0) { $fail++ }
 
           Write-Host "Second launch while running:"
@@ -150,13 +178,58 @@ jobs:
           cd $env:GITHUB_WORKSPACE
           & $env:PY scripts\qa\qa_restart.py --out qa-out
           if ($LASTEXITCODE -ne 0) { $fail++ }
+
+          Write-Host "Uninstall (keeps voices, clips and settings):"
+          $pidApp = (Get-Content "$env:VOICE_STUDIO_DATA_DIR\server.json" -Raw | ConvertFrom-Json).pid
+          taskkill /PID $pidApp /T /F | Out-Null
+          Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          $dbBefore = Test-Path "$env:VS\data\app.db"
+          Start-Process -Wait -FilePath "$env:VS\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES'
+          Start-Sleep -Seconds 3
+          $kept = Test-Path "$env:VS\data"; $venvGone = -not (Test-Path "$env:VS\.venv"); $appGone = -not (Test-Path "$env:VS\Voice Studio.cmd")
+          Write-Host "Database before: $dbBefore. After uninstall: data kept $kept, Python environment removed $venvGone, program removed $appGone"
+          Get-ChildItem "$env:VS" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  left: $($_.Name)" }
+          if (-not ($kept -and $venvGone -and $appGone)) { $fail++ }
           Write-Host "Failed QA scripts: $fail"
           exit $fail
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-packages-and-qa
+          path: |
+            dist/
+            qa-out/*.json
+          retention-days: 14
+
+      - name: Attach the Windows packages to the draft release
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' backend/voice_studio/__init__.py)
+          TAG="v$VERSION"
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.draft and .tag_name==\"$TAG\") | .id" | head -1)
+          if [ -z "$ID" ]; then
+            ID=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
+                 -f name="Voice Studio $VERSION (draft, not reviewed)" -F draft=true -F prerelease=true \
+                 -f body="Draft built by run $GITHUB_RUN_ID from $GITHUB_SHA. Not published." --jq .id)
+          fi
+          for f in dist/*.zip dist/*.exe dist/SHA256SUMS-windows.txt; do
+            name=$(basename "$f")
+            old=$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID/assets" --jq ".[] | select(.name==\"$name\") | .id")
+            [ -n "$old" ] && gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"
+            curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$f" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=$name" > /dev/null
+          done
+          gh api "repos/$GITHUB_REPOSITORY/releases/$ID/assets" --jq '.[] | "\(.name) \(.size)"'
 
       - name: Collect logs
         if: always()
         run: |
-          foreach ($f in "server.log", "server.err.log", "server2.log", "server2.err.log") {
+          foreach ($f in "install.log", "server.log", "server.err.log", "server2.log", "server2.err.log") {
             $p = Join-Path $env:RUNNER_TEMP $f
             if (Test-Path $p) { Write-Host "===== $f (last 80 lines)"; Get-Content $p -Tail 80 }
           }

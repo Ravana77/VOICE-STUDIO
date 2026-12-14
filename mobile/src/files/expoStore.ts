@@ -46,3 +46,35 @@ export function createExpoStore(): FileStore {
     },
   };
 }
+
+const TEMP_EXTENSIONS = /\.(vsvoice|wav|mp3|m4a|aac|flac|ogg|oga|opus|webm|mp4|3gp|caf|zip|part)$/i;
+
+/**
+ * Deletes temporary copies of voices and clips left in the app's cache: recordings not saved
+ * as a voice, files chosen and then not added, and copies made for the share sheet. Runs when
+ * the app opens, so nothing is in use; the library itself lives in documents/library and is
+ * never touched. Returns how many files were removed.
+ */
+export function clearTempCopies(): number {
+  let removed = 0;
+  const walk = (dir: Directory, depth: number) => {
+    if (depth > 4 || !dir.exists) return;
+    for (const entry of dir.list()) {
+      try {
+        if (entry instanceof Directory) walk(entry, depth + 1);
+        else if (TEMP_EXTENSIONS.test(entry.name)) {
+          entry.delete();
+          removed++;
+        }
+      } catch {
+        // A file another process holds is left for next time.
+      }
+    }
+  };
+  try {
+    walk(new Directory(Paths.cache), 0);
+  } catch {
+    return removed;
+  }
+  return removed;
+}
