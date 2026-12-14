@@ -55,6 +55,7 @@ export interface EngineInfo {
   needs_reference_text: boolean;
   is_test_engine: boolean;
   experimental: boolean;
+  clones_voice: boolean;
   settings: SettingSpec[];
   loaded: boolean;
   device: string | null;

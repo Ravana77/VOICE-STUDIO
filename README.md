@@ -25,8 +25,8 @@ cloud services.
 | Language | Engine | Status |
 |---|---|---|
 | English (accents follow the voice sample) | F5-TTS | Built; real model untested |
-| Tamil, Hindi | IndicF5 | Planned, not started |
-| Sinhala | None suitable yet | Research only; not offered in the app |
+| Tamil, Hindi | IndicF5 (MIT) | Built; real model untested (gated download needs a free Hugging Face account) |
+| Sinhala | Dilu standard voice (MIT) | **Experimental, no cloning**: one fixed female voice. No open Sinhala cloning model was found |
 
 The F5-TTS model weights are licensed CC-BY-NC-4.0: **personal, non-commercial use only**.
 
@@ -52,6 +52,8 @@ is installed inside this folder (`.venv`, `models`, `data`); nothing system-wide
 
 ## Documents
 
+- [INSTALLATION.md](INSTALLATION.md): step-by-step setup on Windows, and fixes for common problems
+- [THIRD_PARTY_LICENCES.md](THIRD_PARTY_LICENCES.md): models and libraries used, and their licences
 - [MODEL_COMPARISON.md](MODEL_COMPARISON.md): which speech models were considered and why F5-TTS was chosen
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the app is put together
 - [DEVELOPMENT.md](DEVELOPMENT.md): roadmap and milestones

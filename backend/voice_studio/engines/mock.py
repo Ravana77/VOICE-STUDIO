@@ -29,6 +29,7 @@ class MockEngine(SpeechEngine):
             commercial_use=True,
             needs_reference_text=False,
             is_test_engine=True,
+            clones_voice=False,
             settings=(
                 SettingSpec(
                     key="speed",

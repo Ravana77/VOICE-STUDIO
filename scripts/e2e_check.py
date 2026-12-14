@@ -28,7 +28,7 @@ def words(text: str) -> list[str]:
     return re.findall(r"[a-z]+", text.lower())
 
 
-def wait_ready(client: httpx.Client, timeout: float = 120) -> None:
+def wait_ready(client: httpx.Client, timeout: float = 300) -> None:
     end = time.time() + timeout
     while time.time() < end:
         try:
@@ -59,6 +59,7 @@ def main() -> int:
     ap.add_argument("--out", default="e2e-out")
     ap.add_argument("--steps", type=int, default=32)
     ap.add_argument("--transcribe", action="store_true")
+    ap.add_argument("--sinhala", action="store_true", help="also check the Sinhala standard voice")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -119,6 +120,17 @@ def main() -> int:
             time.sleep(1)
         report["warm_clip_elapsed_s"] = round(time.time() - t, 1)
 
+        if args.sinhala:
+            r = client.post("/api/generations", json={"voice_id": voice["id"], "text": "ආයුබෝවන්. මෙය සිංහල හඬ පරීක්ෂණයකි.",
+                                                      "language": "si", "engine_id": "dilu-si", "settings": {}})
+            r.raise_for_status()
+            sid = r.json()["id"]
+            while (sg := client.get(f"/api/generations/{sid}").json())["status"] in ("queued", "running"):
+                time.sleep(1)
+            report["sinhala"] = {k: sg[k] for k in ("status", "error", "duration_s", "elapsed_s", "device")}
+            if sg["status"] == "done":
+                (out / "sinhala.wav").write_bytes(client.get(f"/api/generations/{sid}/audio").content)
+
     expected = len(words(TEXT))
     seconds = report["wav"]["seconds"]
     report["checks"] = {
@@ -126,6 +138,8 @@ def main() -> int:
         "mono_24k": report["wav"] == {**report["wav"], "sample_rate": 24000, "channels": 1},
         "mp3_made": report["mp3_bytes"] > 10_000,
     }
+    if args.sinhala:
+        report["checks"]["sinhala"] = report["sinhala"]["status"] == "done" and 1.0 < (report["sinhala"]["duration_s"] or 0) < 15
     if args.transcribe:
         heard = transcribe(wav_path)
         got = set(words(heard))

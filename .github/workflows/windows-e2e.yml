@@ -43,10 +43,14 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: models
-          key: models-f5-en-v1
+          key: models-f5-en-dilu-v1
 
-      - name: download-model.ps1
-        run: .\download-model.ps1
+      - name: download-model.ps1 (English and Sinhala)
+        run: |
+          .\download-model.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          .\download-model.ps1 dilu-si
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Make a speech sample with Windows' built-in voice
         run: |
@@ -57,22 +61,28 @@ jobs:
           $s.Speak("The weather was calm this morning, so we walked along the river and talked about music.")
           $s.Dispose()
 
-      - name: Start Voice Studio with start.ps1
+      - name: Start Voice Studio with start.ps1, then the end-to-end check
         run: |
           $env:VOICE_STUDIO_DATA_DIR = "$env:RUNNER_TEMP\vs-data"
-          Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','.\start.ps1','-NoBrowser' `
+          $server = Start-Process powershell -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','.\start.ps1','-NoBrowser' `
             -RedirectStandardOutput "$env:RUNNER_TEMP\server.log" -RedirectStandardError "$env:RUNNER_TEMP\server.err.log"
-
-      - name: End-to-end check
-        run: |
+          Start-Sleep -Seconds 5
+          Write-Host "Server process running: $(-not $server.HasExited)"
           .\.venv\Scripts\python.exe scripts\e2e_check.py --sample "$env:RUNNER_TEMP\sample.wav" `
             --sample-text "The weather was calm this morning, so we walked along the river and talked about music." `
-            --out e2e-out --transcribe
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+            --out e2e-out --transcribe --sinhala
+          $code = $LASTEXITCODE
+          Write-Host "Server process still running: $(-not $server.HasExited)"
+          exit $code
 
       - name: Collect logs
         if: always()
         run: |
+          foreach ($f in "server.log", "server.err.log") {
+            $p = Join-Path $env:RUNNER_TEMP $f
+            if (Test-Path $p) { Write-Host "===== $f (last 120 lines)"; Get-Content $p -Tail 120 }
+          }
+          if (Test-Path e2e-out\report.json) { Write-Host "===== report.json"; Get-Content e2e-out\report.json }
           New-Item -ItemType Directory -Force e2e-out | Out-Null
           Copy-Item "$env:RUNNER_TEMP\server*.log" e2e-out -ErrorAction SilentlyContinue
           Copy-Item "$env:RUNNER_TEMP\sample.wav" e2e-out -ErrorAction SilentlyContinue

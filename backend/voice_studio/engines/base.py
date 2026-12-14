@@ -43,6 +43,7 @@ class EngineInfo:
     needs_reference_text: bool
     is_test_engine: bool = False
     experimental: bool = False
+    clones_voice: bool = True  # False: speaks in the model's own fixed voice
     settings: tuple[SettingSpec, ...] = field(default_factory=tuple)
 
     def to_dict(self) -> dict:

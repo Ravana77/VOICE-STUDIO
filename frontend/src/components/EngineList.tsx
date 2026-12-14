@@ -49,6 +49,8 @@ export default function EngineList({ engines, reload }: { engines: EngineInfo[];
               <div style={{ fontWeight: 550, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                 {e.name}
                 {e.is_test_engine && <span className="badge badge-warn">Test only</span>}
+                {e.experimental && <span className="badge badge-warn">Experimental</span>}
+                {!e.clones_voice && !e.is_test_engine && <span className="badge">Fixed voice, no cloning</span>}
                 {e.ready ? <span className="badge badge-ok">Ready</span> : <span className="badge">Not ready</span>}
                 {e.loaded && <span className="badge badge-accent">Loaded on {e.device === "cuda" ? "GPU" : "CPU"}</span>}
               </div>

@@ -176,11 +176,17 @@ export default function Studio() {
             <label className="field">
               <span className="field-label">Text to speak</span>
               <textarea className="textarea studio-text" value={text} onChange={(e) => setText(e.target.value)}
-                placeholder="Type or paste what the voice should say." aria-describedby="text-count" />
+                placeholder="Type or paste what the voice should say." aria-describedby="text-count"
+                onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && canGenerate) { e.preventDefault(); generate(); } }} />
               <span id="text-count" className={`counter${tooLong ? " is-over" : ""}`}>
-                {text.length.toLocaleString()} / {MAX_TEXT.toLocaleString()} characters
+                {text.length.toLocaleString()} / {MAX_TEXT.toLocaleString()} characters · Ctrl+Enter to generate
               </span>
             </label>
+            {engine && !engine.clones_voice && (
+              <div className="notice">
+                {engine.name} speaks in its own fixed voice and doesn't clone, so {voice?.name ?? "the selected voice"}'s sample isn't used.
+              </div>
+            )}
             {missingRefText && (
               <div className="notice">
                 This engine needs the exact words spoken in {voice?.name}'s sample. <Link to="/library">Add them in the Voice Library</Link>.
@@ -251,7 +257,7 @@ export default function Studio() {
                   );
                 })}
               </select>
-              {voice && voice.language !== language && (
+              {voice && voice.language !== language && engine?.clones_voice !== false && (
                 <span className="field-help">{voice.name}'s sample is in {LANGUAGE_NAMES[voice.language] ?? voice.language}. A sample in the same language usually sounds better.</span>
               )}
             </label>

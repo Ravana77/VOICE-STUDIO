@@ -1,3 +1,4 @@
 # Speech engine (optional, large). setup.ps1 -SpeechEngine installs PyTorch with
 # CUDA first, from the PyTorch index, then this file.
 f5-tts==1.2.0
+piper-tts==1.9.1

@@ -95,3 +95,13 @@ VoxCPM). IndicF5 (MIT) is not affected.
 - [Indic-Mio card](https://huggingface.co/SPRINGLab/Indic-Mio)
 - [Dilu TTS (Sinhala Piper)](https://huggingface.co/chaturadilan/dilu-tts)
 - [ASUS TUF Gaming A15 (2022) spec sheet](https://asus.com/laptops/for-gaming/tuf-gaming/asus-tuf-gaming-a15-2022/techspec)
+
+## Update, 14 Dec 2026: what was built
+
+- **English:** F5-TTS v1 Base (`f5-en`).
+- **Tamil and Hindi:** IndicF5 (`indicf5`), loaded directly with the F5-TTS library instead of the
+  repository's `trust_remote_code` wrapper, so no downloaded code runs.
+- **Sinhala:** Dilu (`dilu-si`), offered as an *experimental standard voice that does not clone*.
+  The community F5 Sinhala checkpoint was not added: it is gated, its network layout isn't
+  documented, it needs a modified F5-TTS fork, and it was trained on one speaker, so cloning
+  would be weak and it couldn't be tested here.

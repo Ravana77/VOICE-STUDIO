@@ -96,6 +96,9 @@ voice-studio/
 ## Security and consent
 
 - Bind to `127.0.0.1` only; no LAN exposure unless a setting is changed deliberately.
+- Requests that change anything are refused when a browser marks them as coming from another
+  website (Origin / Sec-Fetch-Site), so a web page can't add voices or start downloads behind your back.
+- Hugging Face tokens for gated downloads are used once and never stored, logged or returned.
 - Every new voice requires ticking an authorisation statement (own voice, permission, licensed, or synthetic).
 - Uploads validated by content (ffprobe), not file extension; size limits enforced.
 - Deleting a voice removes its recordings from disk, not only the database row.

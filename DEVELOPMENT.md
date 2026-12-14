@@ -51,10 +51,18 @@ next interval. `main` only receives work that has been verified.
 - Done: sentence-aware long text splitting, CPU retry that keeps finished parts, startup tidy-up,
   missing-audio detection, low-disk refusal, guarded WAV writing.
 
-### Milestone 6 — Windows install and release (about 1–2 checkpoints)
-- `setup.ps1` (project-local venv, PyTorch CUDA wheel, ffmpeg check), `start.ps1`.
-- `INSTALLATION.md`, `TESTING.md`, licence decision for the project itself.
-- Merge to `main` after the owner confirms it works on the laptop.
+### Milestone 6 — Windows install and release ✅ built and tested on a Windows test machine (release not published)
+- `setup.ps1` (project-local venv, PyTorch CUDA or CPU wheel, ffmpeg via winget on request), `start.ps1`,
+  `Voice Studio.cmd`, `download-model.ps1 [f5-en|indicf5|dilu-si]`.
+- `INSTALLATION.md`, `THIRD_PARTY_LICENCES.md`, `scripts/make_release.py` (zip with prebuilt interface).
+- `.github/workflows/windows-e2e.yml`: real Windows run of setup, tests, model download, app start and
+  real F5-TTS speech, checked by transcription. Triggered by editing `.github/windows-e2e-trigger`.
+- Still to do: QA phase, then one release in GitHub Releases, after the owner's go-ahead.
+
+### Also added after Milestone 5
+- IndicF5 engine for Tamil and Hindi; Dilu Sinhala standard voice (experimental, no cloning).
+- Studio picks the language first, then the best ready engine; Ctrl+Enter generates.
+- Cross-site request protection; UTF-8-safe console output on Windows.
 
 ## What can and can't be verified where
 
