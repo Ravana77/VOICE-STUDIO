@@ -96,6 +96,8 @@ voice-studio/
 ## Security and consent
 
 - Bind to `127.0.0.1` only; no LAN exposure unless a setting is changed deliberately.
+- The phone link is that deliberate setting: off by default, it opens a second port (8751) that
+  accepts only encrypted requests from paired phones. See "Phone app and phone link" below.
 - Requests that change anything are refused when a browser marks them as coming from another
   website (Origin / Sec-Fetch-Site), so a web page can't add voices or start downloads behind your back.
 - Hugging Face tokens for gated downloads are used once and never stored, logged or returned.
@@ -120,6 +122,24 @@ Recommended free disk before setup: **20 GB**. Only one model is loaded at a tim
 RAM should stay well under the laptop's 16 GB. VRAM figures are the key unknown and will be
 measured in Milestone 4 before any claim is made.
 
+## Phone app and phone link
+
+The phone app (`mobile/`) keeps its own library and sends clips to be made by the computer.
+Full design: [MOBILE.md](MOBILE.md).
+
+- `voice_studio/phone_link.py`: pairing store (`data/phone_link.json`, at most 8 phones, a random
+  32-byte key each) and a second Uvicorn server on `0.0.0.0:8751`, started only when the link is on.
+  It serves `POST /link/v1` and `GET /link/hello`, nothing else.
+- Envelope: 24-byte nonce + NaCl secretbox of a frame (4-byte header length, JSON header, body).
+  The header carries method, path, timestamp, a request id and multipart details.
+- Checks: unknown phone or failed decryption gets 401; a reused request id or a clock more than 5
+  minutes off is refused; only `/api/...` paths are forwarded, never `/api/link`, the docs or the
+  schema. Accepted requests are forwarded in-process (httpx ASGI transport) to the normal API, so
+  every API check still applies.
+- `voice_studio/voice_package.py`: `.vsvoice` voice files (zip with `manifest.json` and the
+  sample; 60 MB and 8 entries at most; consent date carried). Import requires the consent box again.
+- `shared/test-vectors/link-v1.json`: sealed by both PyNaCl and tweetnacl, opened by the other, in tests.
+
 ## Decisions log
 
 | Decision | Choice | Reason |
@@ -134,3 +154,6 @@ measured in Milestone 4 before any claim is made.
 | Freeing memory | Stop the worker process | The only way to be sure every byte of GPU memory is returned |
 | Long text | Split in Voice Studio, not only in the engine | Real progress, flat memory, and a CPU retry that keeps finished parts |
 | Cloud testing of F5-TTS | Random stand-in weights (`tests/tools/fake_f5_models.py`) | Hugging Face is blocked there; checks the wiring and timing, not the voice |
+| Phone app | React Native + Expo, own library, speech made on the computer | Shares TypeScript with the web app; native recording, playback, keys and files; models too large for phones |
+| Phone to computer | Encrypted requests over plain HTTP on the home network | No certificates to manage on a home PC; NaCl secretbox gives secrecy and integrity; no cloud relay |
+| Moving voices | `.vsvoice` file | Works by any transfer the owner picks, with no server or account |

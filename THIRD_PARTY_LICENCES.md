@@ -14,5 +14,11 @@ Voice Studio's own code belongs to its owner. It downloads and uses the followin
 | FastAPI, Uvicorn, NumPy | App server | MIT / BSD | |
 | React, Vite, React Router | Interface | MIT | |
 | ffmpeg | Reading recordings, MP3 export | LGPL/GPL | Installed separately (winget) |
+| PyNaCl | Phone link encryption (computer) | Apache-2.0 | |
+| qrcode (npm) | Pairing QR code in Settings | MIT | |
+| Expo, React Native, React Navigation | Phone app | MIT | |
+| @expo/vector-icons (Ionicons) | Phone app icons | MIT | |
+| tweetnacl | Phone link encryption (phone) | Unlicense | |
+| fflate | Reading and writing `.vsvoice` files on the phone | MIT | |
 
 Clips made with the English engine inherit the CC-BY-NC-4.0 non-commercial condition.

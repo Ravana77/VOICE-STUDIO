@@ -10,6 +10,7 @@ cd backend
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 cd ../frontend && npm ci && npm run build   # type-check + production build
+cd ../mobile && npm ci && npm run typecheck && npm test   # phone app (the end-to-end test uses ../.venv)
 ```
 
 ## Milestone 2 results (13 Dec 2026, cloud)
@@ -111,3 +112,30 @@ Problems the Windows test found and fixed: torchaudio's TorchCodec needs FFmpeg 
 normal FFmpeg installs don't have, so the English engine failed to read voice samples
 (fixed: samples are read with soundfile); and a Windows console can't print Tamil or Hindi
 (fixed: console output is UTF-8 safe).
+
+## Mobile app (14 Dec 2026, cloud)
+
+Linux development computer with Node 22 and the backend's `.venv`. No Android SDK, emulator or
+phone was available, so nothing below ran on a device.
+
+| Check | Result |
+|---|---|
+| Backend tests, including 8 phone-link and 9 voice-file tests | 97 passed |
+| Encryption compatibility: Python opens a box sealed by the phone code, and the phone code opens one sealed by Python (`shared/test-vectors/link-v1.json`) | Passed |
+| Desktop web app type-check and production build (with Phone link settings and voice import/export) | Passed, 349 kB |
+| Phone app type-check (`tsc --noEmit`) | Passed |
+| Phone library database: voices and consent, collections, clip queue, restart recovery, deletes, newer-version refusal, linked computer | 8 passed |
+| Shared code, encryption, `.vsvoice` read/write, helpers | 8 passed |
+| End to end: phone link code against the **real backend** over the encrypted link, test-tone engine (`mobile/scripts/link_test_server.py`) | 10 passed |
+| …wrong key refused; link settings unreachable from a phone; clock 10 minutes off refused | Passed |
+| …second address tried when the first is unreachable | Passed |
+| …WAV and MP3 clips made from a phone voice, downloaded and stored | Passed |
+| …voice deleted on the computer is sent again automatically | Passed |
+| …engine refusal shown as a failed clip; computer off leaves clips waiting; stop | Passed |
+| …copying the computer's voice and clip to the phone, and importing the voice file | Passed |
+| Screens and controls with Testing Library: Home empty and with clips, Collections (create, duplicate refused), buttons labelled, 48 px tall and inert while busy, checkbox/chips/stepper states, light and dark theme choice | 6 passed |
+| Android JavaScript bundle (`expo export --platform android`, Hermes bytecode) | Built, 2.6 MB |
+| `npm audit` (desktop web app) | 0 vulnerabilities |
+| `npm audit` (phone app, production) | 3 moderate, all in Expo's build tooling (`minimatch` inside `@expo/fingerprint`); the suggested fix is a downgrade to Expo 52. No high or critical |
+| Installable Android package (APK) | **Not built**: the Android SDK and Google's Maven repository are on `dl.google.com`, refused by this environment |
+| On a phone: recording, camera QR scan, file pickers, share sheet, lock-screen controls, Keystore, light theme | **Not checked** |

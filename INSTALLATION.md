@@ -43,6 +43,18 @@ it works without the internet, and nothing you record or generate leaves the com
 2. **Studio:** pick the voice and language, type your text and press Generate.
 3. **History:** play, rename, download (WAV or MP3) or delete your clips.
 
+## Using the phone app
+
+1. In Voice Studio on the computer, open **Settings > Phone link** and turn it on. If Windows asks
+   whether to allow network access, allow **private networks** only.
+2. Press **Pair a phone**, type the phone's name, and keep the QR code on screen.
+3. In the phone app, open **Home > Link a computer** and scan the code (or paste the copied code).
+4. Close the code on the computer once the phone says it's linked. Anyone who sees it can pair
+   until you unlink that phone.
+
+The phone and computer must be on the same Wi-Fi. Turn the phone link off when you don't need it.
+Building and installing the phone app is described in [MOBILE.md](MOBILE.md).
+
 ## If something goes wrong
 
 | Problem | What to do |
@@ -53,6 +65,8 @@ it works without the internet, and nothing you record or generate leaves the com
 | A clip says it was made on the processor | The graphics card ran out of memory; shorter text helps. Settings > Free memory |
 | The browser page doesn't open | Open the address shown in the black window (usually `http://127.0.0.1:8750`) while it is open |
 | "Port 8750 isn't available" | Nothing to do: Voice Studio picks the next free port and opens it |
+| The phone says it can't reach the computer | Check both are on the same Wi-Fi, Voice Studio is open, the phone link is on, and Windows Firewall allows it on private networks |
+| The phone says the clocks don't match | Set both the phone and the computer to set their time automatically |
 | Hardware details for support | `powershell -ExecutionPolicy Bypass -File .\scripts\check_hardware.ps1` |
 
 Everything Voice Studio installs stays inside its folder (`.venv`, `models`, `data`).
