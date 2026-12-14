@@ -26,3 +26,12 @@ def test_own_pages_and_tools_are_allowed(client, headers, cfg):
 
 def test_reads_from_other_sites_still_need_the_right_host(client):
     assert client.get("/api/health", headers={"Host": "evil.example"}).status_code == 400
+
+
+def test_security_headers_on_pages_and_api(client):
+    for path in ("/", "/api/health"):
+        r = client.get(path)
+        assert r.headers["x-frame-options"] == "DENY"
+        assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+        assert r.headers["x-content-type-options"] == "nosniff"
+        assert "access-control-allow-origin" not in r.headers

@@ -38,7 +38,7 @@ it works without the internet, and nothing you record or generate leaves the com
 
 ## First clip
 
-1. **Add Voice:** record or upload 5 to 15 seconds of clear speech from a voice you're allowed
+1. **Add Voice:** record or upload 5 to 12 seconds of clear speech from a voice you're allowed
    to use, type the exact words spoken, and tick the consent box.
 2. **Studio:** pick the voice and language, type your text and press Generate.
 3. **History:** play, rename, download (WAV or MP3) or delete your clips.

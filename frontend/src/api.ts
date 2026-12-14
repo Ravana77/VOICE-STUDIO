@@ -126,6 +126,8 @@ export interface Voice {
   collection_ids: string[];
   recording: { duration_s: number; sample_rate: number; created_at: string } | null;
   generation_count: number;
+  /** Only on the reply to an upload: the sample was cut to the length the models use. */
+  trimmed_from_s?: number | null;
 }
 
 export type VoicePatch = Partial<Pick<Voice, "name" | "description" | "language" | "accent" | "gender_label" | "ref_text" | "collection_ids">>;

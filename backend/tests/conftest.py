@@ -4,6 +4,9 @@ import os
 from pathlib import Path
 
 os.environ["VOICE_STUDIO_TEST_ENGINES"] = "1"
+# Tests use their own folders, never a real install's data or models.
+for _name in ("VOICE_STUDIO_DATA_DIR", "VOICE_STUDIO_MODELS_DIR", "VOICE_STUDIO_PORT", "VOICE_STUDIO_HOST"):
+    os.environ.pop(_name, None)
 
 import pytest
 from fastapi.testclient import TestClient

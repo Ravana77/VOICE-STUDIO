@@ -42,9 +42,45 @@ def pick_port(host: str, preferred: int, fixed: bool) -> int | None:
     return None
 
 
+def hold_instance_lock(data_dir):
+    """Lock data/app.lock for as long as this process runs. Returns the open file, or None
+    when another Voice Studio already holds it (two copies would share one database)."""
+    data_dir.mkdir(parents=True, exist_ok=True)
+    handle = open(data_dir / "app.lock", "a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        return None
+    return handle
+
+
+def running_url(data_dir) -> str:
+    try:
+        port = json.loads((data_dir / "server.json").read_text(encoding="utf-8"))["port"]
+    except (OSError, ValueError, KeyError):
+        port = 8750
+    return f"http://127.0.0.1:{port}"
+
+
 def main() -> None:
     make_console_safe()
     cfg = load_config()
+    lock = hold_instance_lock(cfg.data_dir)
+    if lock is None:
+        url = running_url(cfg.data_dir)
+        print(f"Voice Studio is already running at {url}")
+        if "--no-browser" not in sys.argv:
+            webbrowser.open(url)
+        return
     fixed = "VOICE_STUDIO_PORT" in os.environ
     port = pick_port(cfg.host, cfg.port, fixed)
     if port is None:

@@ -116,7 +116,7 @@ export default function Recorder({ onRecorded }: { onRecorded: (blob: Blob | nul
     onRecorded(null);
   }
 
-  const quality = seconds < 3 ? "Too short" : seconds < 5 ? "Usable" : seconds <= 15 ? "Ideal length" : "Long (first 15 s used)";
+  const quality = seconds < 3 ? "Too short" : seconds < 5 ? "Usable" : seconds <= 12 ? "Ideal length" : "Long (about the first 12 s used)";
 
   return (
     <div className="recorder">

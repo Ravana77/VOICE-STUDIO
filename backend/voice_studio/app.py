@@ -13,7 +13,7 @@ from . import __version__, db
 from .api import collections, engines, generations, settings, system, voices
 from .jobs import JobManager, mark_interrupted
 from .maintenance import tidy
-from .security import SameOriginMiddleware
+from .security import SameOriginMiddleware, SecurityHeadersMiddleware
 from .config import Config, ensure_dirs, load_config
 
 NOT_BUILT_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Voice Studio</title></head>
@@ -56,6 +56,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         )
 
     app.add_middleware(SameOriginMiddleware, port=cfg.port)
+    app.add_middleware(SecurityHeadersMiddleware)
 
     app.include_router(system.router)
     app.include_router(settings.router)

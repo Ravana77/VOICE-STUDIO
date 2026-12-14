@@ -51,6 +51,7 @@ def store_sample(cfg: Config, voice_id: str, upload: Path) -> dict:
         "sample_rate": ref_info.sample_rate,
         "original_format": info.extension,
         "original_duration_s": round(info.duration_s, 2),
+        "trimmed_from_s": ref_info.trimmed_from_s,
     }
 
 

@@ -39,6 +39,8 @@ class VoiceOut(BaseModel):
     collection_ids: list[str]
     recording: Recording | None
     generation_count: int
+    # Only on the reply to an upload: the sample was longer than the models use and was cut.
+    trimmed_from_s: float | None = None
 
 
 class VoicePatch(BaseModel):
@@ -172,7 +174,7 @@ async def create_voice(
     except Exception:
         library.delete_voice_files(cfg, voice_id)
         raise
-    return _load(conn, voice_id)
+    return _load(conn, voice_id).model_copy(update={"trimmed_from_s": rec["trimmed_from_s"]})
 
 
 @router.get("/{voice_id}", response_model=VoiceOut)
@@ -215,7 +217,7 @@ async def replace_sample(
     with conn:
         library.save_recording(conn, voice_id, rec)
         conn.execute("UPDATE voices SET ref_text = ?, updated_at = ? WHERE id = ?", (ref_text.strip(), utc_now(), voice_id))
-    return _load(conn, voice_id)
+    return _load(conn, voice_id).model_copy(update={"trimmed_from_s": rec["trimmed_from_s"]})
 
 
 @router.delete("/{voice_id}", status_code=204)

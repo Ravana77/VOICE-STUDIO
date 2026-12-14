@@ -1,7 +1,10 @@
-# Full test on a real Windows machine: setup.ps1, Windows unit tests, model download,
-# app start, voice upload, real F5-TTS speech on the processor, WAV/MP3, transcription.
+# Full QA on clean Windows machines (GitHub's free Windows runners, processor only).
+# Job "app": builds the release zip, installs Voice Studio from it with setup.ps1, runs the
+# Windows unit tests, downloads the real English and Sinhala models, then checks real speech,
+# voice similarity, upload formats, security, the Edge browser interface, a restart and a
+# second launch. Job "indic": real IndicF5 Tamil and Hindi.
 # Runs only when .github/windows-e2e-trigger changes (or by hand), to save Actions minutes.
-name: Windows end-to-end
+name: Windows QA
 
 on:
   push:
@@ -11,10 +14,16 @@ on:
 permissions:
   contents: read
 
+env:
+  SAMPLE_A_TEXT: "The weather was calm this morning, so we walked along the river and talked about music."
+  SAMPLE_A2_TEXT: "Please remember to water the plants on the balcony before you leave for work tomorrow."
+  SAMPLE_B_TEXT: "Our train leaves from platform four at half past seven, so we should arrive a little early."
+  MIC_TEXT: "The morning was bright and calm. I walked to the market, bought fresh fruit, and talked with a few old friends along the way."
+
 jobs:
-  windows:
+  app:
     runs-on: windows-2022
-    timeout-minutes: 75
+    timeout-minutes: 110
     defaults:
       run:
         shell: powershell  # Windows PowerShell 5.1, like the laptop
@@ -30,66 +39,172 @@ jobs:
       - name: Install ffmpeg
         run: choco install ffmpeg -y --no-progress
 
-      - name: setup.ps1 (speech engine, processor only)
-        run: .\setup.ps1 -SpeechEngine -CpuOnly -Yes
-
-      - name: Backend tests on Windows
+      - name: Build the release zip and unpack it like a user would
         run: |
-          .\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt --quiet
+          cd frontend; npm ci --no-audit --no-fund; npm run build; cd ..
+          python scripts\make_release.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $zip = Get-ChildItem dist\VoiceStudio-*-windows.zip | Select-Object -First 1
+          Write-Host "Release zip: $($zip.Name) $([math]::Round($zip.Length / 1KB)) KB"
+          Expand-Archive $zip.FullName -DestinationPath "$env:RUNNER_TEMP\unzipped"
+          $vs = (Get-ChildItem "$env:RUNNER_TEMP\unzipped" -Directory | Select-Object -First 1).FullName
+          "VS=$vs" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "VOICE_STUDIO_DATA_DIR=$vs\data" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PY=$vs\.venv\Scripts\python.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: setup.ps1 from the unpacked zip (speech engine, processor only)
+        run: |
+          cd $env:VS
+          $t = Get-Date
+          .\setup.ps1 -SpeechEngine -CpuOnly -Yes
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Write-Host "Setup took $([math]::Round(((Get-Date) - $t).TotalMinutes, 1)) minutes"
+
+      - name: Backend tests on Windows (the installed packages)
+        run: |
+          & $env:PY -m pip install -r backend\requirements-dev.txt playwright --quiet
           cd backend
-          ..\.venv\Scripts\python.exe -m pytest -q
+          $env:VOICE_STUDIO_DATA_DIR = ""
+          & $env:PY -m pytest -q
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - uses: actions/cache@v4
         with:
-          path: models
-          key: models-f5-en-dilu-v1
+          path: ${{ runner.temp }}/unzipped/models-cache
+          key: models-f5-en-dilu-v2
 
       - name: download-model.ps1 (English and Sinhala)
         run: |
+          if (Test-Path "$env:RUNNER_TEMP\unzipped\models-cache") {
+            New-Item -ItemType Directory -Force "$env:VS\models" | Out-Null
+            Copy-Item "$env:RUNNER_TEMP\unzipped\models-cache\*" "$env:VS\models" -Recurse -Force
+          }
+          cd $env:VS
+          $t = Get-Date
           .\download-model.ps1
           if ($LASTEXITCODE -ne 0) { exit 1 }
           .\download-model.ps1 dilu-si
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          Write-Host "Model downloads took $([math]::Round(((Get-Date) - $t).TotalSeconds)) s"
+          if (-not (Test-Path "$env:RUNNER_TEMP\unzipped\models-cache")) { Copy-Item "$env:VS\models" "$env:RUNNER_TEMP\unzipped\models-cache" -Recurse }
 
-      - name: Make a speech sample with Windows' built-in voice
+      - name: Make voice samples with Windows' built-in voices
+        run: |
+          Add-Type -AssemblyName System.Speech
+          function Say($voice, $text, $file, $pad) {
+            $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+            $s.SelectVoice($voice); $s.Rate = -1
+            $s.SetOutputToWaveFile("$env:RUNNER_TEMP\$file")
+            $s.Speak($text); $s.Dispose()
+          }
+          (New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices() | ForEach-Object { Write-Host $_.VoiceInfo.Name }
+          Say "Microsoft Zira Desktop" $env:SAMPLE_A_TEXT "a.wav"
+          Say "Microsoft Zira Desktop" $env:SAMPLE_A2_TEXT "a2.wav"
+          Say "Microsoft David Desktop" $env:SAMPLE_B_TEXT "b.wav"
+          Say "Microsoft Zira Desktop" $env:MIC_TEXT "mic_raw.wav"
+          ffmpeg -nostdin -v error -y -i "$env:RUNNER_TEMP\mic_raw.wav" -af "apad=pad_dur=3" -ar 48000 -ac 1 -c:a pcm_s16le "$env:RUNNER_TEMP\mic.wav"
+          ffmpeg -nostdin -v error -y -i "$env:RUNNER_TEMP\b.wav" -b:a 128k "$env:RUNNER_TEMP\b.mp3"
+
+      - name: Start Voice Studio, real speech, similarity, formats, security, browser
+        run: |
+          cd $env:VS
+          $server = Start-Process powershell -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','.\start.ps1','-NoBrowser' `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\server.log" -RedirectStandardError "$env:RUNNER_TEMP\server.err.log"
+          Start-Sleep -Seconds 5
+          cd $env:GITHUB_WORKSPACE
+          $fail = 0
+          & $env:PY scripts\e2e_check.py --sample "$env:RUNNER_TEMP\a.wav" --sample-text $env:SAMPLE_A_TEXT --out qa-out --transcribe --sinhala
+          if ($LASTEXITCODE -ne 0) { $fail++ }
+          $port = (Get-Content "$env:VOICE_STUDIO_DATA_DIR\server.json" -Raw | ConvertFrom-Json).port
+          Write-Host "Listening sockets on port ${port}:"
+          Get-NetTCPConnection -State Listen -LocalPort $port | Format-Table LocalAddress, LocalPort, OwningProcess -AutoSize | Out-String | Write-Host
+          & $env:PY scripts\qa\qa_api.py --voice-a "$env:RUNNER_TEMP\a.wav" --voice-a-text $env:SAMPLE_A_TEXT `
+            --voice-a2 "$env:RUNNER_TEMP\a2.wav" --voice-b "$env:RUNNER_TEMP\b.wav" --voice-b-text $env:SAMPLE_B_TEXT `
+            --clone-a qa-out\clip.wav --out qa-out
+          if ($LASTEXITCODE -ne 0) { $fail++ }
+          & $env:PY scripts\qa\qa_security.py --out qa-out
+          if ($LASTEXITCODE -ne 0) { $fail++ }
+          & $env:PY scripts\qa\qa_ui.py --mic-wav "$env:RUNNER_TEMP\mic.wav" --mic-text $env:MIC_TEXT `
+            --upload "$env:RUNNER_TEMP\b.mp3" --upload-text $env:SAMPLE_B_TEXT --out qa-out
+          if ($LASTEXITCODE -ne 0) { $fail++ }
+
+          Write-Host "Second launch while running:"
+          cd $env:VS
+          $t = Get-Date
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1 -NoBrowser
+          Write-Host "Second launch exit code $LASTEXITCODE after $([math]::Round(((Get-Date) - $t).TotalSeconds, 1)) s"
+          if ($LASTEXITCODE -ne 0) { $fail++ }
+
+          Write-Host "Memory of the app's processes:"
+          Get-CimInstance Win32_Process -Filter "Name='python.exe'" | ForEach-Object {
+            "{0,8} MB  {1}" -f [math]::Round($_.WorkingSetSize / 1MB), ($_.CommandLine -replace '.*python.exe"?', '') } | Write-Host
+
+          Write-Host "Restart:"
+          $pidApp = (Get-Content "$env:VOICE_STUDIO_DATA_DIR\server.json" -Raw | ConvertFrom-Json).pid
+          taskkill /PID $pidApp /T /F | Out-Null
+          Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          $server = Start-Process powershell -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','.\start.ps1','-NoBrowser' `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\server2.log" -RedirectStandardError "$env:RUNNER_TEMP\server2.err.log"
+          Start-Sleep -Seconds 8
+          cd $env:GITHUB_WORKSPACE
+          & $env:PY scripts\qa\qa_restart.py --out qa-out
+          if ($LASTEXITCODE -ne 0) { $fail++ }
+          Write-Host "Failed QA scripts: $fail"
+          exit $fail
+
+      - name: Collect logs
+        if: always()
+        run: |
+          foreach ($f in "server.log", "server.err.log", "server2.log", "server2.err.log") {
+            $p = Join-Path $env:RUNNER_TEMP $f
+            if (Test-Path $p) { Write-Host "===== $f (last 80 lines)"; Get-Content $p -Tail 80 }
+          }
+
+  indic:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install ffmpeg
+        run: choco install ffmpeg -y --no-progress
+      - name: setup.ps1 (speech engine, processor only)
+        run: |
+          .\setup.ps1 -SpeechEngine -CpuOnly -Yes
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: IndicF5 files from a public copy that matches the official files byte for byte
+        run: |
+          .\.venv\Scripts\python.exe scripts\qa\place_indicf5_mirror.py --out qa-out
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: English sample with Windows' built-in voice
         run: |
           Add-Type -AssemblyName System.Speech
           $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
-          $s.Rate = -1
-          $s.SetOutputToWaveFile("$env:RUNNER_TEMP\sample.wav")
-          $s.Speak("The weather was calm this morning, so we walked along the river and talked about music.")
-          $s.Dispose()
-
-      - name: Start Voice Studio with start.ps1, then the end-to-end check
+          $s.SelectVoice("Microsoft Zira Desktop"); $s.Rate = -1
+          $s.SetOutputToWaveFile("$env:RUNNER_TEMP\a.wav")
+          $s.Speak($env:SAMPLE_A_TEXT); $s.Dispose()
+      - name: Start Voice Studio, real Tamil and Hindi
         run: |
           $env:VOICE_STUDIO_DATA_DIR = "$env:RUNNER_TEMP\vs-data"
           $server = Start-Process powershell -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','.\start.ps1','-NoBrowser' `
             -RedirectStandardOutput "$env:RUNNER_TEMP\server.log" -RedirectStandardError "$env:RUNNER_TEMP\server.err.log"
           Start-Sleep -Seconds 5
-          Write-Host "Server process running: $(-not $server.HasExited)"
-          .\.venv\Scripts\python.exe scripts\e2e_check.py --sample "$env:RUNNER_TEMP\sample.wav" `
-            --sample-text "The weather was calm this morning, so we walked along the river and talked about music." `
-            --out e2e-out --transcribe --sinhala
-          $code = $LASTEXITCODE
-          Write-Host "Server process still running: $(-not $server.HasExited)"
-          exit $code
-
+          .\.venv\Scripts\python.exe scripts\qa\qa_indic.py --prompt-dir qa-out\indic-prompt --english "$env:RUNNER_TEMP\a.wav" `
+            --english-text $env:SAMPLE_A_TEXT --out qa-out
+          exit $LASTEXITCODE
       - name: Collect logs
         if: always()
         run: |
           foreach ($f in "server.log", "server.err.log") {
             $p = Join-Path $env:RUNNER_TEMP $f
-            if (Test-Path $p) { Write-Host "===== $f (last 120 lines)"; Get-Content $p -Tail 120 }
+            if (Test-Path $p) { Write-Host "===== $f (last 80 lines)"; Get-Content $p -Tail 80 }
           }
-          if (Test-Path e2e-out\report.json) { Write-Host "===== report.json"; Get-Content e2e-out\report.json }
-          New-Item -ItemType Directory -Force e2e-out | Out-Null
-          Copy-Item "$env:RUNNER_TEMP\server*.log" e2e-out -ErrorAction SilentlyContinue
-          Copy-Item "$env:RUNNER_TEMP\sample.wav" e2e-out -ErrorAction SilentlyContinue
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: windows-e2e
-          path: e2e-out
-          retention-days: 7

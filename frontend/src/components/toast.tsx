@@ -14,7 +14,7 @@ export function Toaster() {
     const l: Listener = (m) => {
       setMsg(m);
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setMsg(null), 3500);
+      timer = window.setTimeout(() => setMsg(null), Math.max(3500, m.length * 70));
     };
     listeners.add(l);
     return () => {

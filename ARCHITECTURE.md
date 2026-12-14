@@ -84,7 +84,7 @@ voice-studio/
 1. Upload or browser recording (WebM/Opus, WAV, MP3, M4A, FLAC accepted; 50 MB cap).
 2. ffmpeg decodes, converts to mono 24 kHz WAV and trims silence; loudness is evened out in numpy
    (RMS -20 dBFS, peak -1 dBFS). ffmpeg's loudnorm was dropped because it hung on some FLAC files.
-3. Reference length checked: 5–15 s recommended, 3 s minimum, longer clips trimmed.
+3. Reference length checked: 5–12 s recommended, 3 s minimum; longer clips are cut at the last pause before 12 s (F5-TTS would otherwise cut them itself without adjusting the words) and the app says so.
 4. The user types (or later, auto-transcribes) the exact words in the clip; F5-style models need this.
 5. Text over 500 characters is split at paragraph and sentence ends (`text.py`), each part is
    generated in turn and joined with short pauses (`synth.py`). Progress counts parts; a GPU

@@ -5,6 +5,8 @@ Files are checked by what they contain (ffprobe), never by their extension.
 
 from __future__ import annotations
 
+import dataclasses
+
 import json
 import shutil
 import subprocess
@@ -17,7 +19,8 @@ import numpy as np
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_ORIGINAL_SECONDS = 600.0
 MIN_REFERENCE_SECONDS = 3.0
-MAX_REFERENCE_SECONDS = 15.0
+MAX_REFERENCE_SECONDS = 12.0  # F5-TTS clips anything longer itself, without adjusting the words
+READ_SECONDS = 60.0  # how much of a long upload is read to find a good place to cut
 REFERENCE_SAMPLE_RATE = 24_000
 
 # ffprobe format names we accept, mapped to the extension used when storing the original.
@@ -43,6 +46,7 @@ class AudioInfo:
     channels: int
     codec: str
     format_name: str
+    trimmed_from_s: float | None = None  # set when a long sample was shortened
 
     @property
     def extension(self) -> str:
@@ -106,13 +110,15 @@ def _decoded_duration(path: Path) -> float:
 
 def make_reference(src: Path, dst: Path, max_seconds: float = MAX_REFERENCE_SECONDS) -> AudioInfo:
     """Convert a voice sample into the clip the models use: mono 24 kHz WAV,
-    leading/trailing silence trimmed, loudness evened out, at most max_seconds long."""
+    leading/trailing silence trimmed, loudness evened out, at most max_seconds long.
+    A longer sample is cut at the last pause before max_seconds, so no word is cut in half.
+    The returned info's ``trimmed_from_s`` says how long the cleaned sample was before cutting."""
     trim = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15"
     tmp = dst.with_suffix(".trim.wav")
     proc = _run([
-        "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-vn",
+        "ffmpeg", "-nostdin", "-v", "error", "-y", "-t", f"{READ_SECONDS:.0f}", "-i", str(src), "-vn",
         "-af", f"{trim},areverse,{trim},areverse", "-ac", "1", "-ar", str(REFERENCE_SAMPLE_RATE),
-        "-t", f"{max_seconds:.2f}", "-c:a", "pcm_s16le", str(tmp),
+        "-c:a", "pcm_s16le", str(tmp),
     ])
     if proc.returncode != 0 or not tmp.exists():
         tmp.unlink(missing_ok=True)
@@ -122,13 +128,48 @@ def make_reference(src: Path, dst: Path, max_seconds: float = MAX_REFERENCE_SECO
     finally:
         tmp.unlink(missing_ok=True)
     seconds = len(audio) / rate
+    if seconds < 0.5:
+        raise AudioError("The sample seems to be silent or very quiet. Check the microphone and try again.")
     if seconds < MIN_REFERENCE_SECONDS:
         raise AudioError(
             f"After removing silence the sample is only {seconds:.1f} seconds. "
-            f"Please use at least {MIN_REFERENCE_SECONDS:.0f} seconds of clear speech (5 to 15 is best)."
+            f"Please use at least {MIN_REFERENCE_SECONDS:.0f} seconds of clear speech (5 to 12 is best)."
         )
+    trimmed_from = None
+    if seconds > max_seconds:
+        audio = cut_at_pause(audio, rate, max_seconds)
+        trimmed_from = round(seconds, 2)
     write_wav(dst, normalise(audio), rate)
-    return probe(dst)
+    return dataclasses.replace(probe(dst), trimmed_from_s=trimmed_from)
+
+
+def cut_at_pause(audio: np.ndarray, rate: int, max_seconds: float, min_seconds: float = 5.0) -> np.ndarray:
+    """Shorten audio to at most max_seconds, cutting in the middle of the latest pause
+    (a quiet stretch of 0.15 s or more) after min_seconds. Without a pause, cut at
+    max_seconds with a short fade so there is no click."""
+    frame = int(rate * 0.02)
+    limit = int(rate * max_seconds)
+    head = audio[:limit]
+    n = len(head) // frame
+    cut = limit
+    if n:
+        rms = np.sqrt(np.mean(np.square(head[: n * frame].reshape(n, frame)), axis=1))
+        loud = float(np.percentile(rms, 90)) if rms.size else 0.0
+        quiet = rms < max(loud * 0.1, 1e-4)
+        start = int(min_seconds / 0.02)
+        best = None
+        run = 0
+        for i in range(start, n):
+            run = run + 1 if quiet[i] else 0
+            if run >= 8:  # 0.16 s of quiet
+                best = i - run // 2
+        if best is not None:
+            cut = best * frame
+    out = audio[:cut].astype(np.float32, copy=True)
+    fade = min(len(out), int(rate * 0.03))
+    if fade:
+        out[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
+    return out
 
 
 def normalise(audio: np.ndarray, target_dbfs: float = -20.0, peak_dbfs: float = -1.0) -> np.ndarray:

@@ -20,10 +20,16 @@ def test_upload_each_supported_format(client, tmp_path, fmt):
     assert 7.0 <= voice["recording"]["duration_s"] <= 8.5
 
 
-def test_long_sample_is_trimmed_to_15_seconds(client, tmp_path):
+def test_long_sample_is_trimmed_to_12_seconds(client, tmp_path):
     r = _create(client, make_tone(tmp_path / "long.wav", seconds=40))
     assert r.status_code == 201
-    assert r.json()["recording"]["duration_s"] <= 15.05
+    assert r.json()["recording"]["duration_s"] <= 12.05
+    assert r.json()["trimmed_from_s"] > 30
+
+
+def test_short_sample_is_not_marked_trimmed(client, tmp_path):
+    r = _create(client, make_tone(tmp_path / "s.wav"))
+    assert r.json()["trimmed_from_s"] is None
 
 
 def test_rejects_without_consent(client, tmp_path):

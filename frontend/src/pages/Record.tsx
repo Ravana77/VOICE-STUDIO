@@ -80,7 +80,9 @@ export default function Record() {
     form.append("collection_ids", draft.collection_ids.join(","));
     try {
       const voice = await api.createVoice(form);
-      toast(`Saved "${voice.name}" to your library.`);
+      toast(voice.trimmed_from_s && voice.recording
+        ? `Saved "${voice.name}". The sample was ${Math.round(voice.trimmed_from_s)} s, so only the first ${voice.recording.duration_s.toFixed(1)} s are used. Check that "Words spoken in the sample" only lists the words in that part.`
+        : `Saved "${voice.name}" to your library.`);
       navigate("/library");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -91,7 +93,7 @@ export default function Record() {
 
   return (
     <div className="page">
-      <PageHeader title="Add a voice" subtitle="Record or upload 5 to 15 seconds of clear speech, then save it as a reusable voice." />
+      <PageHeader title="Add a voice" subtitle="Record or upload 5 to 12 seconds of clear speech, then save it as a reusable voice." />
       <form onSubmit={save} className="grid" style={{ gap: 18 }}>
         <section className="card card-pad">
           <div className="tabs" role="tablist">
