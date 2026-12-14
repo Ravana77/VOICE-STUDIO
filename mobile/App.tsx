@@ -29,6 +29,13 @@ import LinkScreen from "./src/screens/LinkScreen";
 import ComputerScreen from "./src/screens/ComputerScreen";
 
 const Tab = createBottomTabNavigator<TabParams>();
+
+// A pairing code opened from outside the app (for example the phone's own camera scanning the QR
+// code) opens the Link screen with the code filled in. Linking still needs a tap there.
+const linking = {
+  prefixes: ["voicestudio://"],
+  config: { screens: { Link: "link" } },
+};
 const Stack = createNativeStackNavigator<RootParams>();
 
 const TAB_ICONS: Record<keyof TabParams, [IconName, IconName]> = {
@@ -79,7 +86,7 @@ function Themed() {
   return (
     <ThemeContext.Provider value={theme}>
       <PlayerProvider>
-        <NavigationContainer theme={navTheme}>
+        <NavigationContainer theme={navTheme} linking={linking as never}>
           <StatusBar style={theme.dark ? "light" : "dark"} />
           <Stack.Navigator screenOptions={{ headerTintColor: theme.text, contentStyle: { backgroundColor: theme.bg } }}>
             <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />

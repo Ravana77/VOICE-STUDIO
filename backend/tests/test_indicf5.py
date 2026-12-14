@@ -1,3 +1,4 @@
+import pytest
 import time
 
 from voice_studio.engines import get_engine, indicf5
@@ -60,6 +61,7 @@ def test_gated_download_explains_account(client, monkeypatch):
 
 
 def test_tamil_needs_a_ready_engine(client, voice):
+    pytest.importorskip("f5_tts", reason="needs the speech engine packages")
     r = client.post("/api/generations", json={"voice_id": voice["id"], "text": "வணக்கம்", "language": "ta", "engine_id": "indicf5"})
     assert r.status_code == 409 and "IndicF5" in r.json()["detail"]
     r = client.post("/api/generations", json={"voice_id": voice["id"], "text": "Hello", "language": "en", "engine_id": "indicf5"})

@@ -1,5 +1,5 @@
 import { useFocusEffect, useRoute, type RouteProp } from "@react-navigation/native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { clipTitle } from "../../../shared/src/format";
 import { LANGUAGE_NAMES, LIMITS } from "../../../shared/src/languages";
@@ -54,6 +54,21 @@ export default function StudioScreen() {
     if (route.params?.voiceId) setVoiceId(route.params.voiceId);
   }, [route.params?.voiceId]);
 
+  // Keep what's typed, so closing the app or losing the computer never loses the text.
+  const draftLoaded = useRef(false);
+  useEffect(() => {
+    repo.getSetting(db, "studio_draft").then((saved) => {
+      if (saved) setText((current) => current || saved);
+    }, () => undefined).finally(() => {
+      draftLoaded.current = true;
+    });
+  }, [db]);
+  useEffect(() => {
+    if (!draftLoaded.current) return;
+    const timer = setTimeout(() => repo.setSetting(db, "studio_draft", text).catch(() => undefined), 400);
+    return () => clearTimeout(timer);
+  }, [db, text]);
+
   // Refresh the computer's engine list whenever Studio opens and the computer can be reached.
   useFocusEffect(useCallback(() => {
     if (client) fetchEngines({ db, client }).then(() => engineCache.reload(), () => undefined);
@@ -87,7 +102,8 @@ export default function StudioScreen() {
     setMessage(null);
     try {
       await repo.queueClip(db, newId(), { voice_id: voice.id, text, language, engine_id: engine.id, settings, format }, clipTitle(text));
-      setText("");
+      setText(""); // the text is safe in the queued clip now
+      await repo.setSetting(db, "studio_draft", "");
       changed();
       const r = await runQueue();
       setMessage(r && r.reachable

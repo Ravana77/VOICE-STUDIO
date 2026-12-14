@@ -1,6 +1,8 @@
 import numpy as np
-import soundfile as sf
-import torchaudio
+import pytest
+
+sf = pytest.importorskip("soundfile", reason="needs the speech engine packages")
+torchaudio = pytest.importorskip("torchaudio", reason="needs the speech engine packages")
 
 from voice_studio.engines import audio_load
 

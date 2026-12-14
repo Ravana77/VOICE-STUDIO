@@ -1,3 +1,4 @@
+import pytest
 import sys
 import types
 from pathlib import Path
@@ -29,6 +30,7 @@ def test_list_and_unknown(capsys, tmp_path, monkeypatch):
 
 
 def test_f5_loads_vocoder_from_local_folder(tmp_path, monkeypatch):
+    pytest.importorskip("f5_tts", reason="needs the speech engine packages")
     _fake_cache(tmp_path)
     assert f5.downloaded(tmp_path)
     seen = {}

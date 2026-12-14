@@ -14,6 +14,7 @@ export type RootParams = {
   AddVoice: undefined;
   EditVoice: { id: string };
   Collections: undefined;
-  Link: undefined;
+  /** Opened from a pairing link (voicestudio://link?...): the code's fields, to confirm before linking. */
+  Link: { v?: string; h?: string; p?: string; d?: string; k?: string; n?: string } | undefined;
   Computer: undefined;
 };
