@@ -142,9 +142,15 @@ async def create_voice(
     gender_label: str = Form("", max_length=40),
     ref_text: str = Form("", max_length=1000),
     collection_ids: str = Form(""),
+    request_id: str = Form("", pattern=r"^([A-Za-z0-9_-]{8,64})?$"),
     cfg: Config = Depends(get_config),
     conn=Depends(get_conn),
 ) -> VoiceOut:
+    # The phone app sends a request id; a repeat (after an answer was lost) returns the first voice.
+    if request_id:
+        row = conn.execute("SELECT id FROM voices WHERE request_id = ?", (request_id,)).fetchone()
+        if row:
+            return _load(conn, row["id"])
     if not consent:
         raise HTTPException(status_code=422, detail="Please confirm you're allowed to use this voice.")
     if not name.strip():
@@ -164,13 +170,19 @@ async def create_voice(
         with conn:
             conn.execute(
                 "INSERT INTO voices(id, name, description, language, accent, gender_label, ref_text, "
-                "consent_confirmed_at, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "consent_confirmed_at, created_at, updated_at, request_id) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (voice_id, name.strip(), description.strip(), language, accent.strip(), gender_label.strip(),
-                 ref_text.strip(), now, now, now),
+                 ref_text.strip(), now, now, now, request_id or None),
             )
             library.save_recording(conn, voice_id, rec)
             ids = [c for c in collection_ids.split(",") if c.strip()]
             _set_collections(conn, voice_id, ids)
+    except sqlite3.IntegrityError:
+        library.delete_voice_files(cfg, voice_id)
+        row = conn.execute("SELECT id FROM voices WHERE request_id = ?", (request_id,)).fetchone() if request_id else None
+        if row:
+            return _load(conn, row["id"])
+        raise
     except Exception:
         library.delete_voice_files(cfg, voice_id)
         raise

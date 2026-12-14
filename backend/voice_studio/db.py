@@ -77,6 +77,13 @@ MIGRATIONS: list[str] = [
     ALTER TABLE generations ADD COLUMN finished_at TEXT;
     ALTER TABLE generations ADD COLUMN elapsed_s REAL;
     """,
+    # 3: request ids, so a phone that resends after a lost answer never makes a clip or voice twice
+    """
+    ALTER TABLE generations ADD COLUMN request_id TEXT;
+    ALTER TABLE voices ADD COLUMN request_id TEXT;
+    CREATE UNIQUE INDEX idx_generations_request ON generations(request_id) WHERE request_id IS NOT NULL;
+    CREATE UNIQUE INDEX idx_voices_request ON voices(request_id) WHERE request_id IS NOT NULL;
+    """,
 ]
 
 

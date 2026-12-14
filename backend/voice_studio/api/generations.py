@@ -29,6 +29,9 @@ class GenerationIn(BaseModel):
     language: str = "en"
     engine_id: str | None = None
     settings: dict = Field(default_factory=dict)
+    # Set by the phone app: sending the same request id again returns the first clip instead of
+    # making a second one (an answer lost on Wi-Fi is retried safely).
+    request_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{8,64}$")
 
 
 class GenerationPatch(BaseModel):
@@ -96,7 +99,17 @@ def _title(text: str) -> str:
     return words if len(words) <= 60 else words[:57].rsplit(" ", 1)[0] + "…"
 
 
+def _existing(conn: sqlite3.Connection, request_id: str | None) -> str | None:
+    if not request_id:
+        return None
+    row = conn.execute("SELECT id FROM generations WHERE request_id = ?", (request_id,)).fetchone()
+    return row["id"] if row else None
+
+
 def _create(conn: sqlite3.Connection, manager: JobManager, body: GenerationIn) -> GenerationOut:
+    earlier = _existing(conn, body.request_id)
+    if earlier:
+        return _out(_get_row(conn, earlier), manager)
     if maintenance.disk_free_bytes(manager.cfg.generations_dir) < maintenance.LOW_DISK_BYTES:
         raise HTTPException(status_code=507, detail="The disk is almost full. Free some space, or delete old clips in History, then try again.")
     if not library.valid_id(body.voice_id):
@@ -130,12 +143,19 @@ def _create(conn: sqlite3.Connection, manager: JobManager, body: GenerationIn) -
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     generation_id = new_id()
-    with conn:
-        conn.execute(
-            "INSERT INTO generations(id, voice_id, engine_id, text, language, settings_json, status, title, created_at) "
-            "VALUES(?, ?, ?, ?, ?, ?, 'queued', ?, ?)",
-            (generation_id, body.voice_id, engine_id, text, body.language, json.dumps(settings), _title(text), utc_now()),
-        )
+    try:
+        with conn:
+            conn.execute(
+                "INSERT INTO generations(id, voice_id, engine_id, text, language, settings_json, status, title, created_at, request_id) "
+                "VALUES(?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)",
+                (generation_id, body.voice_id, engine_id, text, body.language, json.dumps(settings), _title(text), utc_now(),
+                 body.request_id),
+            )
+    except sqlite3.IntegrityError:
+        earlier = _existing(conn, body.request_id)  # the same request arrived twice at once
+        if earlier:
+            return _out(_get_row(conn, earlier), manager)
+        raise
     manager.submit(generation_id)
     return _out(_get_row(conn, generation_id), manager)
 

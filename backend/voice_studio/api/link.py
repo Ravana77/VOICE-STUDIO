@@ -9,7 +9,7 @@ import time
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ..phone_link import DEFAULT_PORT, MAX_DEVICES, Device, b64url, local_addresses, pairing_uri
+from ..phone_link import DEFAULT_PORT, MAX_DEVICES, PAIRING_TTL_S, Device, b64url, local_addresses, pairing_uri
 
 router = APIRouter(prefix="/api/link", tags=["phone link"])
 
@@ -33,7 +33,8 @@ def _status(request: Request) -> dict:
         "error": server.error,
         "addresses": local_addresses(),
         "computer_name": platform.node() or "This computer",
-        "devices": [{"id": d.id, "name": d.name, "created_at": d.created_at, "last_seen": d.last_seen} for d in state.devices],
+        "devices": [{"id": d.id, "name": d.name, "created_at": d.created_at, "last_seen": d.last_seen,
+                     "pending_until": d.pending_until} for d in state.devices],
     }
 
 
@@ -64,7 +65,9 @@ def set_link(body: LinkUpdate, request: Request) -> dict:
 def pair(body: PairIn, request: Request) -> dict:
     """Make a key for a new phone. The key is shown once, inside the pairing code."""
     store = request.app.state.link_store
-    device = Device(id=secrets.token_hex(8), name=body.name.strip(), key=b64url(secrets.token_bytes(32)), created_at=time.time())
+    now = time.time()
+    device = Device(id=secrets.token_hex(8), name=body.name.strip(), key=b64url(secrets.token_bytes(32)), created_at=now,
+                    pending_until=now + PAIRING_TTL_S)
 
     def add(state):
         if len(state.devices) >= MAX_DEVICES:
@@ -79,6 +82,7 @@ def pair(body: PairIn, request: Request) -> dict:
         status["warning"] = "This computer doesn't seem to be on a home network, so the phone may not find it."
     status["pairing_uri"] = pairing_uri(addresses or ["0.0.0.0"], port, device, status["computer_name"])
     status["device_id"] = device.id
+    status["expires_at"] = device.pending_until
     return status
 
 

@@ -43,6 +43,7 @@ MAX_REQUEST_BYTES = 60 * 1024 * 1024
 ALLOWED_METHODS = {"GET", "POST", "PATCH", "PUT", "DELETE"}
 BLOCKED_PREFIXES = ("/api/docs", "/api/openapi.json", "/api/link")  # phones can't manage pairing
 MAX_DEVICES = 8
+PAIRING_TTL_S = 600  # a pairing code that no phone has used within 10 minutes stops working
 
 
 def b64url(data: bytes) -> str:
@@ -89,6 +90,11 @@ class Device:
     key: str  # base64url
     created_at: float
     last_seen: float | None = None
+    # Set while the pairing code hasn't been used yet; the code stops working after this time.
+    pending_until: float | None = None
+
+    def expired(self, now: float) -> bool:
+        return self.pending_until is not None and now > self.pending_until
 
 
 @dataclass
@@ -108,8 +114,11 @@ class LinkStore:
     def load(self) -> LinkState:
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
+            known = set(Device.__dataclass_fields__)
+            devices = [Device(**{k: v for k, v in d.items() if k in known}) for d in raw.get("devices", [])]
+            now = time.time()
             return LinkState(enabled=bool(raw.get("enabled")), port=int(raw.get("port", DEFAULT_PORT)),
-                             devices=[Device(**d) for d in raw.get("devices", [])])
+                             devices=[d for d in devices if not d.expired(now)])
         except (OSError, ValueError, TypeError):
             return LinkState()
 
@@ -152,6 +161,19 @@ def local_addresses() -> list[str]:
         if ip.is_private and not ip.is_loopback and not ip.is_link_local and a not in out:
             out.append(a)
     return out
+
+
+def local_peer(host: str | None) -> bool:
+    """True for addresses on a home or office network (private, link-local or loopback)."""
+    if not host:
+        return False
+    try:
+        ip = ipaddress.ip_address(host.split("%", 1)[0])
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return not ip.is_global and not ip.is_multicast and not ip.is_unspecified  # private, CGNAT (VPNs), link-local, loopback
 
 
 def pairing_uri(addresses: list[str], port: int, device: Device, computer: str) -> str:
@@ -207,6 +229,8 @@ def make_link_app(main_app, store: LinkStore, internal_port: int):
         return Response(b"", status_code=status)
 
     async def link(request: Request) -> Response:
+        if not local_peer(request.client.host if request.client else None):
+            return refuse(403)  # only phones on this computer's own network
         device_id = request.headers.get("x-vs-device", "")
         state = store.load()
         device = next((d for d in state.devices if secrets.compare_digest(d.id, device_id)), None) if device_id else None
@@ -237,7 +261,17 @@ def make_link_app(main_app, store: LinkStore, internal_port: int):
             return Response(seal(key, h, content), media_type="application/octet-stream",
                             headers={"Cache-Control": "no-store"})
 
-        if abs(now - float(header.get("ts", 0))) > MAX_SKEW_S:
+        try:
+            sent_at = float(header.get("ts", 0))
+        except (TypeError, ValueError):
+            return refuse()
+        if device.pending_until is not None:
+            def confirm(s: LinkState) -> None:  # first use of the pairing code: the phone is now linked
+                for d in s.devices:
+                    if d.id == device.id:
+                        d.pending_until = None
+            store.update(confirm)
+        if abs(now - sent_at) > MAX_SKEW_S:
             return answer(425, json.dumps({"detail": "The phone's clock and this computer's clock are more than "
                                                      "5 minutes apart. Set both to set the time automatically."}).encode())
         if (method not in ALLOWED_METHODS or not path.startswith("/api/") or ".." in path

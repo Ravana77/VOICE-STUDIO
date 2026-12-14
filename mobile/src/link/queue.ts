@@ -48,6 +48,7 @@ export async function ensureVoiceOnComputer(ctx: QueueContext, voiceId: string):
       gender_label: voice.gender_label,
       description: voice.description,
       ref_text: voice.ref_text,
+      request_id: voiceRequestId(voice, ctx.computerId),
     },
     fileField: "file",
     filename: `sample.${ext}`,
@@ -56,6 +57,28 @@ export async function ensureVoiceOnComputer(ctx: QueueContext, voiceId: string):
   }, 120000);
   await repo.setRemoteVoice(ctx.db, voiceId, ctx.computerId, created.id);
   return created.id;
+}
+
+/** Short, stable hash (FNV-1a) used to build request ids. */
+function fnv(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+
+/** The same voice, sample and words always give the same id, so a resend after a lost answer
+ *  returns the voice the computer already made instead of adding it twice. */
+export function voiceRequestId(voice: { id: string; sample_file: string | null; ref_text: string }, computerId: string): string {
+  return `v${voice.id.slice(0, 24)}-${fnv(`${voice.sample_file}|${voice.ref_text}|${computerId}`)}`;
+}
+
+/** The clip's current status, or null if it was deleted meanwhile. */
+async function statusOf(db: Db, id: string): Promise<repo.ClipStatus | null> {
+  const row = await db.get<{ status: repo.ClipStatus }>("SELECT status FROM clips WHERE id = ?", [id]);
+  return row?.status ?? null;
 }
 
 function problemOf(e: unknown): string {
@@ -72,13 +95,20 @@ export async function processQueue(ctx: QueueContext): Promise<QueueResult> {
   // 1. Send waiting clips, oldest first.
   const waiting = (await repo.listClips(ctx.db, { status: ["waiting"] })).reverse();
   for (const clip of waiting) {
+    if ((await statusOf(ctx.db, clip.id)) !== "waiting") continue; // stopped or deleted meanwhile
     await repo.updateClip(ctx.db, clip.id, { status: "sending", error: null });
     try {
       if (!clip.voice_id) throw new repo.Invalid("The voice for this clip was deleted.");
       const remoteVoice = await ensureVoiceOnComputer(ctx, clip.voice_id);
       const gen = await ctx.client.json<Generation>("POST", "/api/generations", {
         voice_id: remoteVoice, text: clip.text, language: clip.language, engine_id: clip.engine_id, settings: clip.settings,
+        request_id: `phone-clip-${clip.id.slice(0, 48)}`, // a resend after a lost answer returns this clip instead of making it twice
       });
+      if ((await statusOf(ctx.db, clip.id)) === "cancelled") {
+        // Stopped on the phone while it was being sent: stop it on the computer too.
+        await ctx.client.json("POST", `/api/generations/${gen.id}/cancel`).catch(() => undefined);
+        continue;
+      }
       await repo.updateClip(ctx.db, clip.id, { status: "making", remote_id: gen.id, computer_id: ctx.computerId, progress: gen.progress ?? 0 });
       result.sent++;
     } catch (e) {
@@ -100,6 +130,7 @@ export async function processQueue(ctx: QueueContext): Promise<QueueResult> {
       if (gen.status === "done") {
         const { data } = await ctx.client.bytes(`/api/generations/${clip.remote_id}/audio?format=${clip.format}`);
         ensureSpace(ctx.files, data.length);
+        if ((await statusOf(ctx.db, clip.id)) !== "making") continue; // stopped meanwhile
         const name = clipName(clip.id, clip.format);
         await ctx.files.write(name, data);
         await repo.updateClip(ctx.db, clip.id, {

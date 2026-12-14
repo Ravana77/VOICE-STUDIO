@@ -5,7 +5,7 @@ import { b64urlDecode, packFrame, unpackFrame } from "../../../shared/src/link";
 let prngSet = false;
 
 /** tweetnacl needs a secure random source; the app passes expo-crypto's, tests pass Node's. */
-export function useRandomSource(getRandomBytes: (n: number) => Uint8Array) {
+export function setRandomSource(getRandomBytes: (n: number) => Uint8Array) {
   nacl.setPRNG((out: Uint8Array, n: number) => {
     const bytes = getRandomBytes(n);
     for (let i = 0; i < n; i++) out[i] = bytes[i];

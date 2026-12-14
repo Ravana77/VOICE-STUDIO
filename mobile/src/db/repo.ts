@@ -157,13 +157,15 @@ export async function createVoice(
 }
 
 export async function updateVoice(db: Db, id: string, input: VoiceInput): Promise<LocalVoice> {
-  await getVoice(db, id);
+  const before = await getVoice(db, id);
   const v = clean(input);
   await db.transaction(async () => {
     await db.run(
       "UPDATE voices SET name=?, description=?, language=?, accent=?, gender_label=?, ref_text=?, updated_at=? WHERE id=?",
       [v.name, v.description, v.language, v.accent, v.gender_label, v.ref_text, now(), id],
     );
+    // The computer uses the words spoken in the sample; if they changed, send the voice again.
+    if (before.ref_text !== v.ref_text) await db.run("DELETE FROM remote_voices WHERE voice_id = ?", [id]);
     if (input.collection_ids) await setVoiceCollections(db, id, input.collection_ids);
   });
   return getVoice(db, id);

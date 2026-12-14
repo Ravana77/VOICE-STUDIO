@@ -8,10 +8,10 @@ import type { Db } from "../db/db";
 import * as repo from "../db/repo";
 import type { FileStore } from "../files/store";
 import { LinkClient, type FetchLike } from "../link/client";
-import { keyFromText, useRandomSource } from "../link/crypto";
+import { keyFromText, setRandomSource } from "../link/crypto";
 import { processQueue, type QueueResult } from "../link/queue";
 
-useRandomSource((n) => Crypto.getRandomBytes(n));
+setRandomSource((n) => Crypto.getRandomBytes(n));
 
 export const newId = () => Crypto.randomUUID().replace(/-/g, "").slice(0, 24);
 

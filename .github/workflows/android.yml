@@ -1,0 +1,128 @@
+# Builds the Voice Studio phone app for Android on GitHub's free Linux runner (public repository),
+# because Google's Android SDK downloads aren't reachable from the development cloud machine.
+# Runs the phone app's lint, type check and tests (including the end-to-end tests against the real
+# desktop backend), builds debug and release APKs for each processor type, checks every package,
+# and attaches the release packages to a draft GitHub release for review. Nothing is published.
+# Runs only when .github/android-build-trigger changes (or by hand), to save Actions minutes.
+name: Android build
+
+on:
+  push:
+    paths: [".github/android-build-trigger"]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # only to attach packages to the draft release
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      NDK_VERSION: "27.1.12297006"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            mobile/package-lock.json
+            frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Desktop backend for the phone app's end-to-end tests
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          python -m venv .venv
+          .venv/bin/pip install -q -r backend/requirements-dev.txt
+          cd backend && ../.venv/bin/python -m pytest -q --ignore=tests/test_audio_load.py
+
+      - name: Phone app lint, type check and tests
+        working-directory: mobile
+        run: |
+          npm ci --no-audit --no-fund
+          npx eslint .
+          npx tsc --noEmit
+          npx jest --ci
+
+      - name: Android SDK packages
+        run: |
+          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          yes | $SDKM --licenses > /dev/null || true
+          $SDKM --install "platforms;android-37" "build-tools;37.0.0" "ndk;$NDK_VERSION" "platform-tools" > /dev/null
+          ls $ANDROID_HOME/platforms $ANDROID_HOME/build-tools $ANDROID_HOME/ndk
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('mobile/package-lock.json') }}
+          restore-keys: gradle-
+
+      - name: Generate the native Android project (expo prebuild)
+        working-directory: mobile
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Build debug and release APKs
+        working-directory: mobile/android
+        run: |
+          start=$(date +%s)
+          ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace --console=plain
+          echo "Gradle build took $(( $(date +%s) - start )) s"
+          find app/build/outputs/apk -name '*.apk' -exec ls -l {} \;
+
+      - name: Android lint (report only)
+        working-directory: mobile/android
+        continue-on-error: true
+        run: |
+          ./gradlew :app:lintRelease --no-daemon --console=plain > ../../lint.log 2>&1 || echo "lint exit $?"
+          tail -20 ../../lint.log
+          f=app/build/reports/lint-results-release.txt; [ -f $f ] && head -c 20000 $f || true
+
+      - name: Verify every package
+        run: |
+          mkdir -p out/release out/debug
+          cp mobile/android/app/build/outputs/apk/release/*.apk out/release/
+          cp mobile/android/app/build/outputs/apk/debug/*.apk out/debug/
+          python scripts/android/verify_apks.py out --out out/verify.json
+          (cd out/release && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: out/
+          retention-days: 14
+
+      - name: Attach release APKs to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./mobile/app.json').expo.version")
+          TAG="v$VERSION"
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.draft and .tag_name==\"$TAG\") | .id" | head -1)
+          if [ -z "$ID" ]; then
+            ID=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
+                 -f name="Voice Studio $VERSION (draft, not reviewed)" -F draft=true -F prerelease=true \
+                 -f body="Draft built by run $GITHUB_RUN_ID from $GITHUB_SHA. Not published." --jq .id)
+          fi
+          for f in out/release/*.apk out/release/SHA256SUMS.txt; do
+            name="VoiceStudio-android-$VERSION-$(basename $f | sed 's/^app-//')"
+            [ "$(basename $f)" = SHA256SUMS.txt ] && name="VoiceStudio-android-$VERSION-SHA256SUMS.txt"
+            old=$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID/assets" --jq ".[] | select(.name==\"$name\") | .id")
+            [ -n "$old" ] && gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"
+            curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$f" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=$name" > /dev/null
+          done
+          gh api "repos/$GITHUB_REPOSITORY/releases/$ID/assets" --jq '.[] | "\(.name) \(.size)"'

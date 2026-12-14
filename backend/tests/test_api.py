@@ -12,7 +12,7 @@ def test_health(client):
 def test_system_reports_local_only_and_storage(client):
     body = client.get("/api/system").json()
     assert body["network"]["local_only"] is True
-    assert body["schema_version"] == 2
+    assert body["schema_version"] == 3
     assert body["storage"]["disk_free_bytes"] > 0
     assert "available" in body["gpu"]
 
