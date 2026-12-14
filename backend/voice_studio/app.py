@@ -10,7 +10,8 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, db
-from .api import collections, engines, generations, settings, system, voices
+from .api import collections, engines, generations, link, settings, system, voices
+from .phone_link import LinkServer, LinkStore
 from .jobs import JobManager, mark_interrupted
 from .maintenance import tidy
 from .security import SameOriginMiddleware, SecurityHeadersMiddleware
@@ -35,10 +36,15 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         conn.close()
 
     manager = JobManager(cfg)
+    link_store = LinkStore(cfg.data_dir / "phone_link.json")
 
     @asynccontextmanager
     async def lifespan(_app):
+        state = link_store.load()
+        if state.enabled:
+            _app.state.link_server.start(state.port)
         yield
+        _app.state.link_server.stop()
         manager.shutdown()
 
     app = FastAPI(title="Voice Studio", version=__version__, docs_url="/api/docs",
@@ -46,6 +52,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     app.state.config = cfg
     app.state.jobs = manager
     app.state.downloads = {}
+    app.state.link_store = link_store
+    app.state.link_server = LinkServer(app, link_store, cfg.port)
 
     # Reject requests whose Host header isn't this machine (blocks DNS-rebinding
     # attacks from web pages). Only applies while bound to loopback.
@@ -64,6 +72,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     app.include_router(voices.router)
     app.include_router(engines.router)
     app.include_router(generations.router)
+    app.include_router(link.router)
 
     dist = cfg.frontend_dist
     index = dist / "index.html"

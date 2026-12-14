@@ -1,0 +1,13 @@
+{
+  "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "header": {
+    "v": 1,
+    "ts": 1765700000,
+    "id": "vector-1",
+    "method": "POST",
+    "path": "/api/collections",
+    "content_type": "application/json"
+  },
+  "body": "{\"name\":\"Ünïcode collection சோதனை\"}",
+  "sealed": "i0ULfv4qaQsMXAmF5CB6vSq5wOY0f3Ki01L3NsC-761sWBOKywdggfjWIUxD0ALcY9Rl5Gdpqevhr10Q7pob90hd5JGjqqyR8fpXCckEDx_mOrTDeAqOWcxKcEd-40GViEUgVTmRLkZKgd8r-PAy3yTqX8MVSgbzjzehv12-UbDnknmNbj2MR4MD0IhSGuPZ0_fXm5qlLBOkrvDsNWFw2WL8NueljFNhRiYMqafftkXX4Ahc5JkOBzle179_3XYXir-3L4ihoLm7jN8_yYE"
+}

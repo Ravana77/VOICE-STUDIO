@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Respon
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import library
+from .. import __version__, library, voice_package
 from ..audio import MAX_UPLOAD_BYTES, AudioError
 from ..config import Config
 from ..settings import LANGUAGES
@@ -175,6 +175,61 @@ async def create_voice(
         library.delete_voice_files(cfg, voice_id)
         raise
     return _load(conn, voice_id).model_copy(update={"trimmed_from_s": rec["trimmed_from_s"]})
+
+
+@router.post("/import", response_model=VoiceOut, status_code=201)
+async def import_voice(
+    file: UploadFile = File(...),
+    consent: bool = Form(...),
+    cfg: Config = Depends(get_config),
+    conn=Depends(get_conn),
+) -> VoiceOut:
+    """Add a voice from a .vsvoice package made by Voice Studio on another device."""
+    if not consent:
+        raise HTTPException(status_code=422, detail="Please confirm you're allowed to use this voice.")
+    data = await file.read(voice_package.MAX_PACKAGE_BYTES + 1)
+    try:
+        manifest, sample_name, sample = voice_package.read(data)
+    except voice_package.PackageError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    language = manifest["language"] if manifest["language"] in LANGUAGES else "en"
+    voice_id = new_id()
+    folder = library.voice_dir(cfg, voice_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    upload = folder / ("import" + Path(sample_name).suffix)
+    upload.write_bytes(sample)
+    try:
+        rec = library.store_sample(cfg, voice_id, upload)
+    except AudioError as exc:
+        library.delete_voice_files(cfg, voice_id)
+        raise HTTPException(status_code=422, detail=str(exc))
+    now = utc_now()
+    try:
+        with conn:
+            conn.execute(
+                "INSERT INTO voices(id, name, description, language, accent, gender_label, ref_text, "
+                "consent_confirmed_at, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (voice_id, manifest["name"], manifest["description"], language, manifest["accent"],
+                 manifest["gender_label"], manifest["ref_text"], now, now, now),
+            )
+            library.save_recording(conn, voice_id, rec)
+    except Exception:
+        library.delete_voice_files(cfg, voice_id)
+        raise
+    return _load(conn, voice_id).model_copy(update={"trimmed_from_s": rec["trimmed_from_s"]})
+
+
+@router.get("/{voice_id}/package")
+def export_voice(voice_id: str, cfg: Config = Depends(get_config), conn=Depends(get_conn)) -> Response:
+    """The voice as a .vsvoice file, to move it to the phone app or another computer."""
+    voice = _load(conn, voice_id)
+    path = library.reference_path(cfg, conn, voice_id)
+    if path is None or not path.exists():
+        raise HTTPException(status_code=404, detail="This voice has no recording")
+    data = voice_package.build(voice.model_dump(), path, f"Voice Studio desktop {__version__}")
+    safe = "".join(ch if ch.isalnum() or ch in "-_ " else "-" for ch in voice.name).strip()[:60] or "voice"
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{safe}.vsvoice"', "Cache-Control": "no-store"})
 
 
 @router.get("/{voice_id}", response_model=VoiceOut)
