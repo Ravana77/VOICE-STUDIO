@@ -28,7 +28,7 @@ function patch(src) {
     // Some prebuilt libraries also carry 32-bit x86 code; no x86 build is shipped, so leave it out.
     packagingOptions {
         jniLibs {
-            excludes += ["lib/x86/**"]
+            excludes += ["/lib/x86/**", "lib/x86/**", "**/x86/*.so"]
         }
     }
 `;

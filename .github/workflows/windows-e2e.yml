@@ -209,6 +209,9 @@ jobs:
           retention-days: 14
 
       - name: Attach the Windows packages to the draft release
+        # GitHub may refuse this job's token permission to make releases (it did on 14 Dec 2026).
+        # The packages are still in the run's artifacts, so a refusal must not fail the build.
+        continue-on-error: true
         if: success()
         shell: bash
         env:
