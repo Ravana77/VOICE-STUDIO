@@ -371,7 +371,7 @@ def main() -> int:
         fake = "voicestudio://link?v=1&h=10.0.2.2&p=8751&d=0123456789abcdef&k=" + base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip("=") + "&n=Fake"
         sh(f"am start -W -a android.intent.action.VIEW -d {shlex.quote(fake)} {PKG}")
         tap("Link", timeout=20)
-        n = wait_for("refused", timeout=30, exact=False)
+        n = wait_for("didn't accept", timeout=30, exact=False)
         shot("02-pairing-refused")
         back()
         return n.label()[:120]
@@ -599,7 +599,7 @@ def main() -> int:
         time.sleep(5)
         shot("26-after-computer-removed-phone")
         txt = screen_text().lower()
-        if "refused" not in txt and "link again" not in txt and "isn't linked" not in txt and "not linked" not in txt:
+        if "didn't accept" not in txt and "refused" not in txt and "link again" not in txt and "isn't linked" not in txt and "not linked" not in txt:
             return "computer removed the phone; the app's wording: " + (txt[:160].replace("\n", " | "))
         return "app shows the link was refused"
 
