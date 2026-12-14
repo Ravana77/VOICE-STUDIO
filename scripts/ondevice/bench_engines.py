@@ -60,6 +60,24 @@ def tone_wav(path: Path, seconds: float = 6.0, rate: int = 24000) -> Path:
     return path
 
 
+def limit_onnx_threads(threads: int) -> None:
+    """Piper creates its own ONNX Runtime session; make every new session use this many threads."""
+    try:
+        import onnxruntime as ort
+    except ImportError:
+        return
+    original = getattr(ort.InferenceSession, "_vs_original_init", ort.InferenceSession.__init__)
+    ort.InferenceSession._vs_original_init = original
+
+    def init(self, path_or_bytes, sess_options=None, *args, **kwargs):
+        opts = sess_options or ort.SessionOptions()
+        opts.intra_op_num_threads = threads
+        opts.inter_op_num_threads = 1
+        original(self, path_or_bytes, opts, *args, **kwargs)
+
+    ort.InferenceSession.__init__ = init
+
+
 def folder_mb(path: Path) -> float:
     return sum(p.stat().st_size for p in path.rglob("*") if p.is_file() and not p.is_symlink()) / 1e6 if path.exists() else 0.0
 
@@ -73,6 +91,7 @@ def bench_engine(engine_id: str, models: Path, threads: int, ref: Path, sentence
 
     torch.set_num_threads(threads)
     os.environ["OMP_NUM_THREADS"] = str(threads)
+    limit_onnx_threads(threads)
     engine = get_engine(engine_id)
     engine._base = models  # use the given model folder (same layout as the desktop app's models/)
     ok, why = engine.availability()

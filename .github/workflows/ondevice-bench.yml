@@ -1,0 +1,54 @@
+# Measures Voice Studio's real speech engines on an ARM64 processor (GitHub's free Arm runner for
+# public repositories: Arm Neoverse cores of the same design generation as recent phone "big"
+# cores), to judge whether they could run on Android phones. Processor only, 4 and 2 threads.
+# Downloads the public English F5-TTS model and the Sinhala Dilu voice from Hugging Face.
+# Runs only when .github/ondevice-bench-trigger changes (or by hand).
+name: On-device speech benchmark (ARM64)
+
+on:
+  push:
+    paths: [".github/ondevice-bench-trigger"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Processor
+        run: lscpu | head -25; free -m; nproc
+      - name: Install the speech engines (processor-only PyTorch)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          python -m venv .venv
+          .venv/bin/pip install -q --upgrade pip
+          .venv/bin/pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          .venv/bin/pip install -q -r backend/requirements.txt -r backend/requirements-engine.txt onnxruntime
+          .venv/bin/python -c "import torch, onnxruntime; print('torch', torch.__version__, 'onnxruntime', onnxruntime.__version__)"
+      - name: Download the English and Sinhala models (same code as the desktop app)
+        env:
+          VOICE_STUDIO_MODELS_DIR: ${{ runner.temp }}/models
+        run: |
+          cd backend
+          ../.venv/bin/python -m voice_studio.models download f5-en
+          ../.venv/bin/python -m voice_studio.models download dilu-si
+          du -sh $VOICE_STUDIO_MODELS_DIR
+          find $VOICE_STUDIO_MODELS_DIR -type f -size +1M -exec ls -lh {} \; | awk '{print $5, $9}'
+      - name: Measure (4 threads, then 2)
+        env:
+          VOICE_STUDIO_MODELS_DIR: ${{ runner.temp }}/models
+        run: |
+          .venv/bin/python scripts/ondevice/bench_engines.py --models "$VOICE_STUDIO_MODELS_DIR" \
+            --engines dilu-si f5-en --threads 4 2 --out bench-arm64.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-arm64
+          path: bench-arm64.json
