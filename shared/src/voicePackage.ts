@@ -10,7 +10,7 @@ export const TEXT_LIMITS = {
   consent_confirmed_at: 40, created_at: 40,
 } as const;
 
-export type ManifestText = { [K in keyof typeof TEXT_LIMITS]: string };
+export type ManifestText = { -readonly [K in keyof typeof TEXT_LIMITS]: string };
 export interface Manifest extends ManifestText {
   format: typeof PACKAGE_FORMAT;
   version: number;
