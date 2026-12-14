@@ -60,8 +60,10 @@ jobs:
         run: |
           SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
           yes | $SDKM --licenses > /dev/null || true
-          $SDKM --install "platforms;android-37" "build-tools;37.0.0" "ndk;$NDK_VERSION" "platform-tools" > /dev/null
-          ls $ANDROID_HOME/platforms $ANDROID_HOME/build-tools $ANDROID_HOME/ndk
+          echo "Available platforms and build tools:"
+          $SDKM --list 2>/dev/null | grep -E "^ *(platforms;android-3[5-9]|build-tools;3[5-9]|ndk;27)" | sort -u | head -30 || true
+          # Gradle downloads any missing SDK platform, build tools and NDK itself (licences accepted above).
+          $SDKM --install "platform-tools" "ndk;$NDK_VERSION" > /dev/null
 
       - uses: actions/cache@v4
         with:
