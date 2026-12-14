@@ -96,7 +96,8 @@ jobs:
       - name: Verify every package
         run: |
           mkdir -p out/release out/debug
-          cp mobile/android/app/build/outputs/apk/release/*.apk out/release/
+          VERSION=$(node -p "require('./mobile/app.json').expo.version")
+          for f in mobile/android/app/build/outputs/apk/release/*.apk; do cp "$f" "out/release/VoiceStudio-android-$VERSION-$(basename "$f" | sed 's/^app-//')"; done
           cp mobile/android/app/build/outputs/apk/debug/*.apk out/debug/
           python scripts/android/verify_apks.py out --out out/verify.json
           (cd out/release && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
@@ -120,8 +121,8 @@ jobs:
                  -f body="Draft built by run $GITHUB_RUN_ID from $GITHUB_SHA. Not published." --jq .id)
           fi
           for f in out/release/*.apk out/release/SHA256SUMS.txt; do
-            name="VoiceStudio-android-$VERSION-$(basename $f | sed 's/^app-//')"
-            [ "$(basename $f)" = SHA256SUMS.txt ] && name="VoiceStudio-android-$VERSION-SHA256SUMS.txt"
+            name=$(basename "$f")
+            [ "$name" = SHA256SUMS.txt ] && name="VoiceStudio-android-$VERSION-SHA256SUMS.txt"
             old=$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID/assets" --jq ".[] | select(.name==\"$name\") | .id")
             [ -n "$old" ] && gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"
             curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \

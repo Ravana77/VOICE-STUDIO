@@ -29,9 +29,10 @@ def tidy(cfg: Config, conn: sqlite3.Connection) -> dict[str, int]:
     counts = {"temp_files": 0, "orphan_clips": 0, "orphan_exports": 0, "orphan_voice_folders": 0, "missing_audio": 0}
 
     for folder in (cfg.generations_dir, cfg.exports_dir, cfg.voices_dir):
-        for tmp in folder.rglob("*.part"):
-            tmp.unlink(missing_ok=True)
-            counts["temp_files"] += 1
+        for pattern in ("*.part", "*.upload"):  # half-written files and uploads cut off by a crash
+            for tmp in folder.rglob(pattern):
+                tmp.unlink(missing_ok=True)
+                counts["temp_files"] += 1
 
     generations = _ids(conn, "generations")
     done = {row[0] for row in conn.execute("SELECT id FROM generations WHERE status = 'done'")}

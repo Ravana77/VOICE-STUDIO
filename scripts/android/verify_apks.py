@@ -28,8 +28,12 @@ ALLOWED_PERMISSIONS = {
     "android.permission.MODIFY_AUDIO_SETTINGS", "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
     "android.permission.WAKE_LOCK", "android.permission.POST_NOTIFICATIONS", "android.permission.VIBRATE",
+    "android.permission.ACCESS_LOCAL_NETWORK",  # Android 17+: reaching the computer on the home network
     "app.voicestudio.mobile.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
+# Development builds load JavaScript from the developer's computer (Metro) and add the
+# developer menu's overlay permission; they are for development, not for users.
+DEBUG_ONLY_PERMISSIONS = {"android.permission.SYSTEM_ALERT_WINDOW"}
 ELF_MACHINE = {"arm64-v8a": 183, "armeabi-v7a": 40, "x86_64": 62, "x86": 3}
 
 
@@ -81,7 +85,10 @@ def check(apk: Path) -> dict:
             if required not in names:
                 problems.append(f"missing {required}")
         if not any(n.startswith("assets/index.android.bundle") for n in names):
-            problems.append("missing the JavaScript bundle (assets/index.android.bundle)")
+            if "debug" in apk.name:
+                info["notes"] = info.get("notes", []) + ["development build: loads its JavaScript from Metro, not for users"]
+            else:
+                problems.append("missing the JavaScript bundle (assets/index.android.bundle)")
         libs: dict[str, list[str]] = {}
         for n in names:
             m = re.match(r"lib/([^/]+)/(.+\.so)$", n)
@@ -122,7 +129,8 @@ def check(apk: Path) -> dict:
         info["target_sdk"] = int(tgt.group(1)) if tgt else None
         perms = sorted(set(re.findall(r"uses-permission: name='([^']+)'", out)))
         info["permissions"] = perms
-        unexpected = [p for p in perms if p not in ALLOWED_PERMISSIONS]
+        allowed = ALLOWED_PERMISSIONS | (DEBUG_ONLY_PERMISSIONS if "debug" in apk.name else set())
+        unexpected = [p for p in perms if p not in allowed]
         if unexpected:
             problems.append("unexpected permissions: " + ", ".join(unexpected))
         if "application-debuggable" in out and "release" in apk.name:
@@ -168,6 +176,11 @@ def main() -> int:
               f"Android {r.get('min_sdk')}+ (target {r.get('target_sdk')}), ABIs {','.join(r['abis']) or 'none'}, "
               f"signed {'+'.join(r.get('signature_schemes', [])) or 'NO'}")
         print(f"     sha256 {r['sha256']}")
+        print(f"     signer {r.get('signer')} (certificate SHA-256 {r.get('signer_sha256')}); debuggable {r.get('debuggable')}; "
+              f"native libraries {r.get('native_libraries')}; zip 16 KB aligned {r.get('zip_aligned_16kb')}")
+        print(f"     permissions: {', '.join(p.split('.')[-1] for p in r.get('permissions', []))}")
+        for n in r.get("notes", []):
+            print(f"     note: {n}")
         for p in r["problems"]:
             print(f"     problem: {p}")
         if r.get("libraries_without_16kb_alignment"):

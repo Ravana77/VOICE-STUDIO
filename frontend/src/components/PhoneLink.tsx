@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { ErrorNotice, Row, Skeleton } from "./ui";
 import { toast } from "./toast";
 
-interface LinkDevice { id: string; name: string; created_at: number; last_seen: number | null }
+interface LinkDevice { id: string; name: string; created_at: number; last_seen: number | null; pending_until?: number | null }
 interface LinkStatus {
   enabled: boolean;
   running: boolean;
@@ -14,6 +14,8 @@ interface LinkStatus {
   devices: LinkDevice[];
   pairing_uri?: string;
   warning?: string;
+  device_id?: string;
+  expires_at?: number;
 }
 
 async function call(path: string, init?: RequestInit): Promise<LinkStatus> {
@@ -46,10 +48,32 @@ export default function PhoneLink() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [phoneName, setPhoneName] = useState("My phone");
-  const [pairing, setPairing] = useState<{ uri: string; warning?: string } | null>(null);
+  const [pairing, setPairing] = useState<{ uri: string; warning?: string; deviceId?: string; expiresAt?: number } | null>(null);
 
   const load = () => call("/api/link").then(setStatus, (e) => setError(String(e.message ?? e)));
   useEffect(() => { load(); }, []);
+
+  // While a pairing code is open, watch for the phone to use it; then hide the code (it holds the key).
+  useEffect(() => {
+    if (!pairing?.deviceId) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const s = await call("/api/link");
+        setStatus(s);
+        const d = s.devices.find((x) => x.id === pairing.deviceId);
+        if (d && !d.pending_until) {
+          setPairing(null);
+          toast(`${d.name} is linked.`);
+        } else if (!d || (pairing.expiresAt && Date.now() / 1000 > pairing.expiresAt)) {
+          setPairing(null);
+          toast("The pairing code expired before a phone used it. Pair again when you're ready.");
+        }
+      } catch {
+        // Keep the code up; the next check may work.
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [pairing?.deviceId, pairing?.expiresAt]);
 
   async function run(fn: () => Promise<LinkStatus>) {
     setBusy(true);
@@ -67,7 +91,7 @@ export default function PhoneLink() {
 
   async function pair() {
     const s = await run(() => call("/api/link/devices", { method: "POST", body: JSON.stringify({ name: phoneName.trim() || "Phone" }) }));
-    if (s?.pairing_uri) setPairing({ uri: s.pairing_uri, warning: s.warning });
+    if (s?.pairing_uri) setPairing({ uri: s.pairing_uri, warning: s.warning, deviceId: s.device_id, expiresAt: s.expires_at });
   }
 
   return (
@@ -103,7 +127,9 @@ export default function PhoneLink() {
                 <div className="rows">
                   {status.devices.map((d) => (
                     <div className="row" key={d.id}>
-                      <span className="row-key">{d.name}<span className="list-sub" style={{ display: "block" }}>Last used: {when(d.last_seen)}</span></span>
+                      <span className="row-key">{d.name}<span className="list-sub" style={{ display: "block" }}>
+                        {d.pending_until ? `Waiting for the phone to use its code (until ${new Date(d.pending_until * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})` : `Last used: ${when(d.last_seen)}`}
+                      </span></span>
                       <span className="row-val">
                         <button className="btn btn-sm btn-ghost btn-danger" disabled={busy}
                           onClick={() => window.confirm(`Unlink ${d.name}? It will need a new pairing code to connect again.`) &&
@@ -132,7 +158,8 @@ export default function PhoneLink() {
                 <Qr text={pairing.uri} />
                 <p style={{ margin: 0 }}>
                   In the phone app, open Settings, tap <strong>Link a computer</strong> and scan this code.
-                  It contains the phone's key, so don't share it. Close it when you're done.
+                  It contains the phone's key, so don't share it. It works once, for the next 10 minutes,
+                  and closes by itself when the phone has linked.
                 </p>
                 {pairing.warning && <div className="notice">{pairing.warning}</div>}
                 <div style={{ display: "flex", gap: 8 }}>

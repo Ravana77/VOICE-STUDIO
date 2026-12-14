@@ -12,6 +12,8 @@ def test_startup_tidy(cfg, client, voice):
     # Leftovers a crash could leave behind, plus a file that isn't ours.
     (cfg.generations_dir / ("b" * 32 + ".wav")).write_bytes(b"x")
     (cfg.generations_dir / "half-written.part").write_bytes(b"x")
+    cut_off_upload = cfg.voices_dir / voice["id"] / "tmpab12.upload"
+    cut_off_upload.write_bytes(b"x")
     (cfg.exports_dir / ("c" * 32 + ".mp3")).write_bytes(b"x")
     stray_voice = cfg.voices_dir / ("d" * 32)
     stray_voice.mkdir()
@@ -23,6 +25,7 @@ def test_startup_tidy(cfg, client, voice):
 
     assert not (cfg.generations_dir / ("b" * 32 + ".wav")).exists()
     assert not (cfg.generations_dir / "half-written.part").exists()
+    assert not cut_off_upload.exists()
     assert not (cfg.exports_dir / ("c" * 32 + ".mp3")).exists()
     assert not stray_voice.exists()
     assert not_ours.exists()

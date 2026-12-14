@@ -7,7 +7,7 @@
 //   environment, the release is signed with that key. Otherwise it is signed with the standard
 //   Android debug key, which is fine for installing on your own phone. No key is ever stored in
 //   the repository.
-const { withAppBuildGradle, withGradleProperties } = require("expo/config-plugins");
+const { withAndroidManifest, withAppBuildGradle, withGradleProperties } = require("expo/config-plugins");
 
 const ABIS = "armeabi-v7a,arm64-v8a,x86_64";
 
@@ -23,6 +23,12 @@ function patch(src) {
             reset()
             include "arm64-v8a", "armeabi-v7a", "x86_64"
             universalApk true
+        }
+    }
+    // Some prebuilt libraries also carry 32-bit x86 code; no x86 build is shipped, so leave it out.
+    packagingOptions {
+        jniLibs {
+            excludes += ["lib/x86/**"]
         }
     }
 `;
@@ -66,7 +72,21 @@ androidComponents {
   return src;
 }
 
+// The camera only scans the pairing code and the microphone only records a voice, so phones,
+// tablets and Chromebooks without one can still install the app.
+const OPTIONAL_FEATURES = ["android.hardware.camera", "android.hardware.camera.autofocus", "android.hardware.microphone"];
+
 module.exports = function withAndroidRelease(config) {
+  config = withAndroidManifest(config, (cfg) => {
+    const manifest = cfg.modResults.manifest;
+    const features = (manifest["uses-feature"] = manifest["uses-feature"] ?? []);
+    for (const name of OPTIONAL_FEATURES) {
+      const existing = features.find((f) => f.$["android:name"] === name);
+      if (existing) existing.$["android:required"] = "false";
+      else features.push({ $: { "android:name": name, "android:required": "false" } });
+    }
+    return cfg;
+  });
   config = withAppBuildGradle(config, (cfg) => {
     cfg.modResults.contents = patch(cfg.modResults.contents);
     return cfg;
