@@ -25,7 +25,12 @@ REPO = "ai4bharat/IndicF5"
 MODEL_FILE = "model.safetensors"
 VOCAB_FILE = "checkpoints/vocab.txt"
 DOWNLOAD_SIZE_MB = 1450
-ARCH = dict(dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_layers=4)
+# IndicF5 was trained with the first F5-TTS code ("F5TTS_Base"). F5-TTS 1.x changed two defaults
+# of the network: text padding is now masked and the position encoding goes to every attention
+# head. The weights still load with the new defaults but the speech comes out garbled, so the old
+# behaviour is set here, as in F5-TTS's own F5TTS_Base.yaml.
+ARCH = dict(dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_layers=4,
+            text_mask_padding=False, pe_attn_head=1)
 
 ACCOUNT_HELP = (
     "IndicF5's files need a free Hugging Face account. Sign in at huggingface.co, open the "

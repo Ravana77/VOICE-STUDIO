@@ -15,6 +15,10 @@ on:
         description: "Skip the Tamil and Hindi job (when it already passed for this code)"
         type: boolean
         default: false
+      skip_app:
+        description: "Skip the main app job (to re-check only Tamil and Hindi)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write  # only to attach the Windows packages to the draft release
@@ -27,6 +31,7 @@ env:
 
 jobs:
   app:
+    if: ${{ !inputs.skip_app }}
     runs-on: windows-2022
     timeout-minutes: 110
     defaults:

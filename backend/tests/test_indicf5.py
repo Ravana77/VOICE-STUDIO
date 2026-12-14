@@ -66,3 +66,22 @@ def test_tamil_needs_a_ready_engine(client, voice):
     assert r.status_code == 409 and "IndicF5" in r.json()["detail"]
     r = client.post("/api/generations", json={"voice_id": voice["id"], "text": "Hello", "language": "en", "engine_id": "indicf5"})
     assert r.status_code in (409, 422)
+
+
+def test_network_settings_match_the_original_f5_base():
+    """IndicF5 needs F5-TTS's first network settings; the 1.x defaults garble its speech."""
+    import importlib.util
+    from pathlib import Path
+
+    import pytest
+
+    spec = importlib.util.find_spec("f5_tts")
+    if spec is None:
+        pytest.skip("F5-TTS isn't installed")
+    import yaml
+
+    cfg = yaml.safe_load((Path(list(spec.submodule_search_locations)[0]) / "configs" / "F5TTS_Base.yaml").read_text(encoding="utf-8"))
+    arch = cfg["model"]["arch"]
+    for key, value in indicf5.ARCH.items():
+        assert arch[key] == value, key
+    assert indicf5.ARCH["text_mask_padding"] is False and indicf5.ARCH["pe_attn_head"] == 1
