@@ -5,6 +5,7 @@ import { useAsync } from "../useAsync";
 import { IconFolder, IconLibrary, IconPlus } from "../components/Icons";
 import { EmptyState, ErrorNotice, PageHeader } from "../components/ui";
 import Dialog from "../components/Dialog";
+import ImportVoice from "../components/ImportVoice";
 import PlayButton from "../components/PlayButton";
 import VoiceFields, { type VoiceDraft } from "../components/VoiceFields";
 import { toast } from "../components/toast";
@@ -23,6 +24,7 @@ export default function Library() {
   const [deleting, setDeleting] = useState<{ voice: Voice; withClips: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const cols = collections.data ?? [];
   const colName = (id: string) => cols.find((c) => c.id === id)?.name;
@@ -67,7 +69,10 @@ export default function Library() {
       <PageHeader
         title="Voice Library"
         subtitle="Saved voices you can reuse any time, grouped into collections."
-        actions={<Link className="btn btn-primary" to="/record"><IconPlus width={16} height={16} />Add voice</Link>}
+        actions={<>
+          <button className="btn" onClick={() => setImporting(true)}>Import voice file</button>
+          <Link className="btn btn-primary" to="/record"><IconPlus width={16} height={16} />Add voice</Link>
+        </>}
       />
 
       <div className="toolbar">
@@ -116,6 +121,7 @@ export default function Library() {
               <div style={{ display: "flex", gap: 6, marginTop: "auto" }}>
                 <Link className="btn btn-sm" to={`/studio?voice=${v.id}`}>Use in Studio</Link>
                 <button className="btn btn-sm btn-ghost" onClick={() => { setError(null); setEditing({ voice: v, draft: toDraft(v) }); }}>Edit</button>
+                {v.recording && <a className="btn btn-sm btn-ghost" href={api.voicePackageUrl(v.id)} download title="Save as a .vsvoice file to move to your phone or another computer">Export</a>}
                 <button className="btn btn-sm btn-ghost btn-danger" onClick={() => { setError(null); setDeleting({ voice: v, withClips: false }); }}>Delete</button>
               </div>
             </article>
@@ -124,6 +130,8 @@ export default function Library() {
       )}
 
       <Collections collections={cols} reload={() => { collections.reload(); voices.reload(); }} error={collections.error} />
+
+      {importing && <ImportVoice onClose={() => setImporting(false)} onDone={() => { setImporting(false); voices.reload(); }} />}
 
       {editing && (
         <Dialog

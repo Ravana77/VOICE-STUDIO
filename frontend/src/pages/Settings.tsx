@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, formatBytes, type AppSettings } from "../api";
 import EngineList from "../components/EngineList";
+import PhoneLink from "../components/PhoneLink";
 import { useAsync } from "../useAsync";
 import { ErrorNotice, PageHeader, Row, Skeleton } from "../components/ui";
 
@@ -155,6 +156,8 @@ export default function Settings() {
           {engines.data && <EngineList engines={engines.data} reload={engines.reload} />}
         </div>
       </section>
+
+      <PhoneLink />
 
       <section className="card section card-pad">
         <h2 className="card-title" style={{ marginBottom: 8 }}>About and privacy</h2>

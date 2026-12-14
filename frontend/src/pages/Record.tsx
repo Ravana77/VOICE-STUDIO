@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { LIMITS, READ_ALOUD } from "../../../shared/src/languages";
 import { useAsync } from "../useAsync";
 import Recorder from "../components/Recorder";
 import VoiceFields, { emptyDraft, type VoiceDraft } from "../components/VoiceFields";
@@ -8,15 +9,7 @@ import { IconShield } from "../components/Icons";
 import { ErrorNotice, PageHeader } from "../components/ui";
 import { toast } from "../components/toast";
 
-const MAX_BYTES = 50 * 1024 * 1024;
-
-// Sentences to read aloud. If the user reads one, it becomes the transcript automatically.
-const READ_ALOUD: Record<string, string> = {
-  en: "The morning was bright and calm. I walked to the market, bought fresh fruit, and talked with a few old friends along the way.",
-  ta: "வணக்கம், இது என் குரலின் ஒரு சிறிய மாதிரி. இன்று வானிலை மிகவும் நன்றாக இருக்கிறது.",
-  hi: "नमस्ते, यह मेरी आवाज़ का एक छोटा नमूना है। आज मौसम बहुत अच्छा है।",
-  si: "ආයුබෝවන්, මෙය මගේ කටහඬේ කුඩා නියැදියකි. අද කාලගුණය ඉතා හොඳයි.",
-};
+const MAX_BYTES = LIMITS.maxSampleBytes;
 
 export default function Record() {
   const navigate = useNavigate();
