@@ -10,9 +10,11 @@ import uvicorn
 
 from .app import create_app
 from .config import load_config
+from .console import make_console_safe
 
 
 def main() -> None:
+    make_console_safe()
     cfg = load_config()
     if not cfg.is_loopback:
         print(f"WARNING: Voice Studio is listening on {cfg.host}; other devices on your network can reach it.")

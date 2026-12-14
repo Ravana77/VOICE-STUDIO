@@ -1,0 +1,85 @@
+# Full test on a real Windows machine: setup.ps1, Windows unit tests, model download,
+# app start, voice upload, real F5-TTS speech on the processor, WAV/MP3, transcription.
+# Runs only when .github/windows-e2e-trigger changes (or by hand), to save Actions minutes.
+name: Windows end-to-end
+
+on:
+  push:
+    paths: [".github/windows-e2e-trigger"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: powershell  # Windows PowerShell 5.1, like the laptop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install ffmpeg
+        run: choco install ffmpeg -y --no-progress
+
+      - name: setup.ps1 (speech engine, processor only)
+        run: .\setup.ps1 -SpeechEngine -CpuOnly -Yes
+
+      - name: Backend tests on Windows
+        run: |
+          .\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt --quiet
+          cd backend
+          ..\.venv\Scripts\python.exe -m pytest -q
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: models-f5-en-v1
+
+      - name: download-model.ps1
+        run: .\download-model.ps1
+
+      - name: Make a speech sample with Windows' built-in voice
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $s.Rate = -1
+          $s.SetOutputToWaveFile("$env:RUNNER_TEMP\sample.wav")
+          $s.Speak("The weather was calm this morning, so we walked along the river and talked about music.")
+          $s.Dispose()
+
+      - name: Start Voice Studio with start.ps1
+        run: |
+          $env:VOICE_STUDIO_DATA_DIR = "$env:RUNNER_TEMP\vs-data"
+          Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','.\start.ps1','-NoBrowser' `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\server.log" -RedirectStandardError "$env:RUNNER_TEMP\server.err.log"
+
+      - name: End-to-end check
+        run: |
+          .\.venv\Scripts\python.exe scripts\e2e_check.py --sample "$env:RUNNER_TEMP\sample.wav" `
+            --sample-text "The weather was calm this morning, so we walked along the river and talked about music." `
+            --out e2e-out --transcribe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Collect logs
+        if: always()
+        run: |
+          New-Item -ItemType Directory -Force e2e-out | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\server*.log" e2e-out -ErrorAction SilentlyContinue
+          Copy-Item "$env:RUNNER_TEMP\sample.wav" e2e-out -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-e2e
+          path: e2e-out
+          retention-days: 7

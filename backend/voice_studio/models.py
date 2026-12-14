@@ -28,8 +28,21 @@ def main(argv: list[str]) -> int:
             print(f"{argv[1]} has no model to download.")
             return 0
         size = getattr(engine, "download_size_mb", None)
+        token = None
+        if getattr(engine, "needs_account", False):
+            import getpass
+            import os
+
+            token = os.environ.get("HF_TOKEN") or None
+            if token is None:
+                print(engine.account_help)
+                token = getpass.getpass("Hugging Face read token (hidden, not saved): ").strip() or None
         print(f"Downloading the {engine.info().name} model{f' (about {size / 1000:.1f} GB)' if size else ''} ...")
-        engine.download()
+        try:
+            engine.download(token=token) if token else engine.download()
+        except Exception as exc:
+            print(str(exc) if type(exc).__name__ == "AccountNeeded" else f"Download failed: {type(exc).__name__}: {exc}")
+            return 1
         ready, reason = engine.availability()
         print("Done. The model is ready." if ready else f"Downloaded, but not ready yet: {reason}")
         return 0 if ready else 1

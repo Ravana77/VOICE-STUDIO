@@ -63,6 +63,8 @@ export interface EngineInfo {
   can_download: boolean;
   download_size_mb: number | null;
   download: { state: "downloading" | "done" | "error"; error?: string } | null;
+  needs_account: boolean;
+  account_help: string;
 }
 
 export type GenerationStatus = "queued" | "running" | "done" | "failed" | "cancelled" | "interrupted";
@@ -188,7 +190,8 @@ export const api = {
   replaceSample: (id: string, form: FormData) => request<Voice>(`/api/voices/${id}/sample`, { method: "PUT", body: form }),
   deleteVoice: (id: string, deleteGenerations = false) =>
     request<void>(`/api/voices/${id}?delete_generations=${deleteGenerations}`, { method: "DELETE" }),
-  downloadEngine: (id: string) => request<{ state: string }>(`/api/engines/${id}/download`, { method: "POST" }),
+  downloadEngine: (id: string, hfToken = "") =>
+    request<{ state: string }>(`/api/engines/${id}/download`, { method: "POST", body: JSON.stringify(hfToken ? { hf_token: hfToken } : {}) }),
   unloadEngines: () => request<{ ok: boolean }>("/api/engines/unload", { method: "POST" }),
   generations: (params: { voice_id?: string; status?: string; limit?: number } = {}) => {
     const qs = new URLSearchParams(

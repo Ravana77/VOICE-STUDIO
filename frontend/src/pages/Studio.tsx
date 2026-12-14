@@ -69,28 +69,40 @@ export default function Studio() {
   useEffect(() => {
     if (!voiceId && usable.length) setVoiceId(usable[0].id);
   }, [usable, voiceId]);
+  const supports = (e: EngineInfo, lang: string) => e.languages.includes(lang);
+  const realLanguages = new Set((engines.data ?? []).filter((e) => !e.is_test_engine).flatMap((e) => e.languages));
+  const languageChoices = Object.keys(LANGUAGE_NAMES);
+  const enginesForLanguage = (engines.data ?? []).filter((e) => supports(e, language));
+
+  // The voice's own language is the natural first choice.
   useEffect(() => {
-    if (engineId || !engines.data?.length) return;
-    const real = engines.data.filter((e) => !e.is_test_engine);
-    const preferred = engines.data.find((e) => e.id === appSettings.data?.default_engine);
-    const pick = real.find((e) => e.ready) ?? preferred ?? real[0] ?? engines.data[0];
-    setEngineId(pick.id);
-  }, [engines.data, appSettings.data, engineId]);
+    if (voice && realLanguages.has(voice.language)) setLanguage(voice.language);
+    else if (!voice && appSettings.data) setLanguage(appSettings.data.default_language);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voice?.id, appSettings.data, engines.data]);
+
+  // Pick the best engine for the language: ready real engine, then the default, then any.
+  useEffect(() => {
+    if (!engines.data?.length) return;
+    if (engine && supports(engine, language)) return;
+    const options = engines.data.filter((e) => supports(e, language));
+    const real = options.filter((e) => !e.is_test_engine);
+    const pick = real.find((e) => e.ready) ?? options.find((e) => e.id === appSettings.data?.default_engine) ?? real[0] ?? options[0];
+    if (pick) setEngineId(pick.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language, engines.data, appSettings.data]);
+
+  // Fresh settings for each engine.
   useEffect(() => {
     if (!engine) return;
     setSettings({ ...defaults(engine), ...(appSettings.data && engine.settings.some((s) => s.key === "speed") ? { speed: appSettings.data.default_speed } : {}) });
-    const wanted = voice?.language ?? appSettings.data?.default_language ?? "en";
-    setLanguage(engine.languages.includes(wanted) ? wanted : engine.languages[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engineId, engine?.languages.join()]);
-  useEffect(() => {
-    if (voice && engine?.languages.includes(voice.language)) setLanguage(voice.language);
-  }, [voice, engine]);
+  }, [engineId]);
 
   const active = !!current && ACTIVE_STATUSES.includes(current.status);
   const missingRefText = !!engine?.needs_reference_text && !!voice && !voice.ref_text.trim();
   const tooLong = text.length > MAX_TEXT;
-  const canGenerate = !!voice && !!engine?.ready && text.trim().length > 0 && !tooLong && !missingRefText && !busy && !active;
+  const canGenerate = !!voice && !!engine?.ready && supports(engine, language) && text.trim().length > 0 && !tooLong && !missingRefText && !busy && !active;
 
   async function generate() {
     if (!voice || !engine) return;
@@ -228,21 +240,32 @@ export default function Studio() {
               </select>
             </label>
             <label className="field">
+              <span className="field-label">Language</span>
+              <select className="select" value={language} onChange={(e) => setLanguage(e.target.value)}>
+                {languageChoices.map((l) => {
+                  const any = (engines.data ?? []).some((e) => supports(e, l));
+                  return (
+                    <option key={l} value={l} disabled={!any}>
+                      {LANGUAGE_NAMES[l]}{!realLanguages.has(l) ? " (no speech engine yet)" : ""}
+                    </option>
+                  );
+                })}
+              </select>
+              {voice && voice.language !== language && (
+                <span className="field-help">{voice.name}'s sample is in {LANGUAGE_NAMES[voice.language] ?? voice.language}. A sample in the same language usually sounds better.</span>
+              )}
+            </label>
+            <label className="field">
               <span className="field-label">Speech engine</span>
-              <select className="select" value={engineId} onChange={(e) => setEngineId(e.target.value)}>
-                {engines.data?.map((e) => (
+              <select className="select" value={engine && supports(engine, language) ? engineId : ""} onChange={(e) => setEngineId(e.target.value)}>
+                {!enginesForLanguage.length && <option value="">None for this language</option>}
+                {enginesForLanguage.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.name}{e.is_test_engine ? " (test tone, not speech)" : ""}{e.ready ? "" : " (not ready)"}
                   </option>
                 ))}
               </select>
               {engine && <span className="field-help">{engine.description}</span>}
-            </label>
-            <label className="field">
-              <span className="field-label">Language</span>
-              <select className="select" value={language} onChange={(e) => setLanguage(e.target.value)}>
-                {engine?.languages.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l] ?? l}</option>)}
-              </select>
             </label>
           </section>
           {engine && engine.settings.length > 0 && (

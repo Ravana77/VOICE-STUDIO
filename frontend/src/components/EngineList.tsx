@@ -4,6 +4,7 @@ import { toast } from "./toast";
 
 export default function EngineList({ engines, reload }: { engines: EngineInfo[]; reload: () => void }) {
   const [freeing, setFreeing] = useState(false);
+  const [tokens, setTokens] = useState<Record<string, string>>({});
   const downloading = engines.some((e) => e.download?.state === "downloading");
 
   // While a model downloads, refresh until it finishes.
@@ -15,7 +16,8 @@ export default function EngineList({ engines, reload }: { engines: EngineInfo[];
 
   async function download(e: EngineInfo) {
     try {
-      await api.downloadEngine(e.id);
+      await api.downloadEngine(e.id, tokens[e.id] ?? "");
+      setTokens((t) => ({ ...t, [e.id]: "" }));
       toast(`Downloading ${e.name}. You can keep using the app.`);
       reload();
     } catch (err) {
@@ -54,6 +56,14 @@ export default function EngineList({ engines, reload }: { engines: EngineInfo[];
               <div className="list-sub">{e.licence}</div>
               {!e.ready && e.unavailable_reason && <div className="list-sub" style={{ marginTop: 4 }}>{e.unavailable_reason}</div>}
               {state === "error" && <div className="list-sub" style={{ color: "#ffb0b0", marginTop: 4 }}>{e.download?.error}</div>}
+              {!e.ready && e.needs_account && state !== "downloading" && !e.unavailable_reason.includes("isn't installed") && (
+                <div className="field" style={{ marginTop: 10, maxWidth: 420 }}>
+                  <span className="field-help">{e.account_help}</span>
+                  <input className="input" type="password" autoComplete="off" placeholder="Hugging Face read token (hf_…)"
+                    aria-label={`Hugging Face token for ${e.name}`} value={tokens[e.id] ?? ""}
+                    onChange={(ev) => setTokens((t) => ({ ...t, [e.id]: ev.target.value }))} />
+                </div>
+              )}
             </div>
             <div className="row-val">
               {!e.ready && e.can_download && !e.unavailable_reason.includes("isn't installed") && (

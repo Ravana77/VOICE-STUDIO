@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import threading
 
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, HTTPException, Request
 
 from ..engines import available_engines, get_engine
@@ -19,6 +20,8 @@ def _describe(engine, downloads: dict) -> dict:
         "can_download": hasattr(engine, "download"),
         "download_size_mb": getattr(engine, "download_size_mb", None),
         "download": downloads.get(info.id),
+        "needs_account": bool(getattr(engine, "needs_account", False)),
+        "account_help": getattr(engine, "account_help", ""),
     }
 
 
@@ -32,8 +35,13 @@ def list_engines(request: Request) -> list[dict]:
     ]
 
 
+class DownloadIn(BaseModel):
+    # Used for this one download and never saved or logged.
+    hf_token: str | None = Field(default=None, max_length=200)
+
+
 @router.post("/{engine_id}/download", status_code=202)
-def download_engine(engine_id: str, request: Request) -> dict:
+def download_engine(engine_id: str, request: Request, body: DownloadIn | None = None) -> dict:
     """Download model files. This is the only place Voice Studio uses the internet."""
     try:
         engine = get_engine(engine_id)
@@ -45,16 +53,32 @@ def download_engine(engine_id: str, request: Request) -> dict:
     if downloads.get(engine_id, {}).get("state") == "downloading":
         return downloads[engine_id]
 
+    token = (body.hf_token or "").strip() if body else ""
+
     def run() -> None:
         try:
-            engine.download()
+            if token and getattr(engine, "needs_account", False):
+                engine.download(token=token)
+            else:
+                engine.download()
             downloads[engine_id] = {"state": "done"}
-        except Exception as exc:
-            downloads[engine_id] = {"state": "error", "error": f"Download failed: {exc}"}
+        except Exception as exc:  # the token is never part of these messages
+            downloads[engine_id] = {"state": "error", "error": _download_error(exc)}
 
     downloads[engine_id] = {"state": "downloading"}
     threading.Thread(target=run, daemon=True, name=f"download-{engine_id}").start()
     return downloads[engine_id]
+
+
+def _download_error(exc: Exception) -> str:
+    name = type(exc).__name__
+    if name == "AccountNeeded":
+        return str(exc)
+    if "Connect" in name or "Timeout" in name or "Offline" in name:
+        return "Couldn't reach Hugging Face. Check the internet connection and try again."
+    if name == "OSError" and "No space" in str(exc):
+        return "The disk is full. Free some space and try again."
+    return f"Download failed ({name}). Try again; finished files are kept, so it carries on where it stopped."
 
 
 @router.post("/unload")

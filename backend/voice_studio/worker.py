@@ -14,6 +14,9 @@ from pathlib import Path
 
 
 def run(requests, events, models_dir: str) -> None:  # pragma: no cover - runs in a child process
+    from .console import make_console_safe
+
+    make_console_safe()
     os.environ["VOICE_STUDIO_MODELS_DIR"] = models_dir
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
     os.environ["HF_HUB_OFFLINE"] = "1"  # generation only reads files already in models/

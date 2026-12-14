@@ -6,11 +6,12 @@ import os
 
 from .base import SpeechEngine
 from .f5 import F5Engine
+from .indicf5 import IndicF5Engine
 from .mock import MockEngine
 
 
 def _factories() -> dict:
-    factories = {"f5-en": F5Engine, "mock": MockEngine}
+    factories = {"f5-en": F5Engine, "indicf5": IndicF5Engine, "mock": MockEngine}
     if os.environ.get("VOICE_STUDIO_TEST_ENGINES") == "1":
         from .testing import TEST_ENGINES
 

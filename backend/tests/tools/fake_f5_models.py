@@ -87,5 +87,31 @@ def build(models_dir: Path) -> None:
     print("fake vocoder written")
 
 
+def build_indic(models_dir: Path) -> None:
+    """Stand-in for ai4bharat/IndicF5: Base layout, Indian-script vocabulary, wrapper prefixes."""
+    from f5_tts.model import CFM, DiT
+    from f5_tts.model.utils import get_tokenizer
+    from safetensors.torch import save_file
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from voice_studio.engines import indicf5
+
+    snap = _snapshot(indicf5.hf_cache(models_dir), indicf5.REPO)
+    vocab = snap / indicf5.VOCAB_FILE
+    vocab.parent.mkdir(parents=True, exist_ok=True)
+    chars = [" "] + [chr(c) for c in range(33, 127)] + [chr(c) for c in range(0x0900, 0x0980)] + [chr(c) for c in range(0x0B80, 0x0C00)]
+    vocab.write_text("\n".join(chars) + "\n", encoding="utf-8")
+    _, vocab_size = get_tokenizer(str(vocab), "custom")
+    model = CFM(transformer=DiT(**indicf5.ARCH, text_num_embeds=vocab_size, mel_dim=100),
+                mel_spec_kwargs=dict(n_fft=1024, hop_length=256, win_length=1024, n_mel_channels=100,
+                                     target_sample_rate=24000, mel_spec_type="vocos"))
+    state = {f"ema_model._orig_mod.{k}": v.contiguous() for k, v in model.state_dict().items()}
+    import torch
+    state["vocoder.backbone.embed.weight"] = torch.zeros(1)  # saved copies may carry the vocoder too
+    save_file(state, str(snap / indicf5.MODEL_FILE))
+    print(f"fake IndicF5: {(snap / indicf5.MODEL_FILE).stat().st_size / 2**20:.0f} MB, vocab {vocab_size}")
+
+
 if __name__ == "__main__":
     build(Path(sys.argv[1]))
+    build_indic(Path(sys.argv[1]))
