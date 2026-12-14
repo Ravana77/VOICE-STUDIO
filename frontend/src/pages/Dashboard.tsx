@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { api, formatBytes } from "../api";
+import { api, LANGUAGE_NAMES, formatBytes } from "../api";
 import { useAsync } from "../useAsync";
 import { ErrorNotice, PageHeader, Row, Skeleton } from "../components/ui";
 
@@ -56,19 +56,24 @@ export default function Dashboard() {
         </section>
 
         <section className="card">
-          <div className="card-head"><h2 className="card-title">Speech engine</h2></div>
-          <div className="card-body">
-            {realEngines.length === 0 ? (
-              <div className="notice" style={{ marginTop: 10 }}>
-                <div>
-                  No speech model is installed yet. The app currently uses a <strong>test tone engine</strong> so
-                  everything can be tried out safely. The F5-TTS model for English is added in a later step.
-                </div>
-              </div>
+          <div className="card-head">
+            <h2 className="card-title">Speech engines</h2>
+            <Link className="btn btn-sm btn-ghost" to="/settings">Manage</Link>
+          </div>
+          <div className="card-body rows">
+            {engines.error ? (
+              <ErrorNotice message={engines.error} onRetry={engines.reload} />
             ) : (
-              <div className="rows">
-                {realEngines.map((e) => <Row key={e.id} k={e.name}>{e.languages.join(", ")}</Row>)}
-              </div>
+              realEngines.map((e) => (
+                <Row key={e.id} k={e.languages.map((l) => LANGUAGE_NAMES[l] ?? l).join(", ")}>
+                  {e.ready ? <span className="badge badge-ok">Ready</span> : <Link to="/settings" className="badge badge-warn">Download in Settings</Link>}
+                </Row>
+              ))
+            )}
+            {!engines.loading && realEngines.length > 0 && !realEngines.some((e) => e.ready) && (
+              <p className="list-sub" style={{ margin: "10px 0 0" }}>
+                Until a model is downloaded, the Studio can only make a test tone.
+              </p>
             )}
           </div>
         </section>

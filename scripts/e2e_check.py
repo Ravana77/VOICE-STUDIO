@@ -53,7 +53,7 @@ def transcribe(path: Path) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default="http://127.0.0.1:8750")
+    ap.add_argument("--url", default=None, help="default: the port recorded by the running app, else 8750")
     ap.add_argument("--sample", required=True)
     ap.add_argument("--sample-text", required=True)
     ap.add_argument("--out", default="e2e-out")
@@ -61,6 +61,17 @@ def main() -> int:
     ap.add_argument("--transcribe", action="store_true")
     ap.add_argument("--sinhala", action="store_true", help="also check the Sinhala standard voice")
     args = ap.parse_args()
+    if args.url is None:
+        import os
+
+        marker = Path(os.environ.get("VOICE_STUDIO_DATA_DIR", Path(__file__).resolve().parents[1] / "data")) / "server.json"
+        for _ in range(60):  # the app writes it as it starts
+            if marker.exists():
+                break
+            time.sleep(1)
+        port = json.loads(marker.read_text())["port"] if marker.exists() else 8750
+        args.url = f"http://127.0.0.1:{port}"
+        print(f"Checking Voice Studio at {args.url}")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     report: dict = {"ok": False}

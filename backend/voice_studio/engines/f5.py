@@ -125,6 +125,9 @@ class F5Engine(SpeechEngine):
         return self._device
 
     def load(self, device: str) -> None:
+        from .audio_load import use_soundfile_loader
+
+        use_soundfile_loader()
         if self._model is not None and self._device == device:
             return
         self.unload()
