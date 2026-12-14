@@ -51,7 +51,8 @@ it works without the internet, and nothing you record or generate leaves the com
 | "ffmpeg was not found" | `winget install Gyan.FFmpeg`, then open a new PowerShell window |
 | PyTorch install fails with CUDA | Update the NVIDIA driver, or run setup with `-Cuda cu128`, or `-CpuOnly` |
 | A clip says it was made on the processor | The graphics card ran out of memory; shorter text helps. Settings > Free memory |
-| The browser page doesn't open | Open `http://127.0.0.1:8750` yourself while the black window is open |
+| The browser page doesn't open | Open the address shown in the black window (usually `http://127.0.0.1:8750`) while it is open |
+| "Port 8750 isn't available" | Nothing to do: Voice Studio picks the next free port and opens it |
 | Hardware details for support | `powershell -ExecutionPolicy Bypass -File .\scripts\check_hardware.ps1` |
 
 Everything Voice Studio installs stays inside its folder (`.venv`, `models`, `data`).
