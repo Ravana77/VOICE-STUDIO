@@ -63,6 +63,8 @@ next interval. `main` only receives work that has been verified.
 - IndicF5 engine for Tamil and Hindi; Dilu Sinhala standard voice (experimental, no cloning).
 - Studio picks the language first, then the best ready engine; Ctrl+Enter generates.
 - Cross-site request protection; UTF-8-safe console output on Windows.
+- Falls back to the next free port when 8750 is reserved; reads voice samples without TorchCodec.
+- Windows test (14 Dec): real English clone generated and transcribed word for word; Sinhala works.
 
 ## What can and can't be verified where
 
@@ -71,11 +73,12 @@ next interval. `main` only receives work that has been verified.
 | Backend, database, API tests | ✅ | ✅ |
 | Frontend build and UI | ✅ | ✅ |
 | ffmpeg processing | ✅ | ✅ (needs ffmpeg installed) |
+| Real speech generation on processor | ✅ Windows test machine (English, Sinhala) | ✅ |
 | Real speech generation on GPU | ❌ no GPU | ✅ |
 | VRAM and speed numbers | ❌ | ✅ |
 
-Milestones 2 and 3 can be built and tested fully in the cloud. Milestone 4 needs the owner to
-run setup and a test generation on the laptop and report back.
+Everything except the graphics card, the microphone and the look of the interface in a
+browser has been tested in the cloud or on the Windows test machine. Those need the laptop.
 
 ## Usage and cost rules for development
 

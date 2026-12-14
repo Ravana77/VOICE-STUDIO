@@ -6,10 +6,11 @@ Record or upload an **authorised** voice sample, save it as a reusable voice pro
 any text, and generate speech in that voice on your own computer, with no paid APIs and no
 cloud services.
 
-> **Status: Milestones 1 to 5 built and tested on a cloud computer. Not yet tried on the laptop.**
-> The whole app works with a built-in test tone. F5-TTS has been run end to end, but only with
-> stand-in random weights, because the real model couldn't be downloaded there. Nobody has heard
-> real cloned speech from Voice Studio yet; that's the first laptop test.
+> **Status: development finished; QA next. Not yet tried on the laptop.**
+> Real English voice cloning has been run end to end on a clean Windows test computer
+> (processor only): the clone was transcribed back word for word. Tamil and Hindi have only
+> been run with stand-in weights, and the laptop's graphics card hasn't been measured. See
+> [TESTING.md](TESTING.md).
 
 ## Features
 
@@ -24,9 +25,9 @@ cloud services.
 
 | Language | Engine | Status |
 |---|---|---|
-| English (accents follow the voice sample) | F5-TTS | Built; real model untested |
+| English (accents follow the voice sample) | F5-TTS | Built; real model tested on Windows (processor) |
 | Tamil, Hindi | IndicF5 (MIT) | Built; real model untested (gated download needs a free Hugging Face account) |
-| Sinhala | Dilu standard voice (MIT) | **Experimental, no cloning**: one fixed female voice. No open Sinhala cloning model was found |
+| Sinhala | Dilu standard voice (MIT) | **Experimental, no cloning**: one fixed female voice, runs on Windows. Pronunciation not yet judged by a Sinhala speaker. No open Sinhala cloning model was found |
 
 The F5-TTS model weights are licensed CC-BY-NC-4.0: **personal, non-commercial use only**.
 

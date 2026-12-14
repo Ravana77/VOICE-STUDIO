@@ -70,3 +70,44 @@ cd ../frontend && npm ci && npm run build   # type-check + production build
 | Clip whose audio file went missing is marked so it can be regenerated | Passed |
 | New clips refused with a clear message when the disk is almost full | Passed (simulated) |
 | Sinhala | **Not built**: no suitable open model; still research |
+
+## After Milestone 5 (14 Dec 2026, cloud)
+
+| Check | Result |
+|---|---|
+| Backend tests | 75 passed |
+| IndicF5 Tamil and Hindi, with stand-in random weights | Loads and generates (Tamil 4.7 s of audio in 55 s, Hindi 3.6 s in 46 s, processor) |
+| Sinhala standard voice: Sinhala text turned into sounds by the bundled espeak-ng | Passed |
+| Cross-site requests from other web pages refused | Passed (9 tests) |
+| Port 8750 taken: app moves to the next free port and `start.ps1` finds it | Passed |
+| English engine with TorchCodec unable to load | Passed (reads the voice sample with soundfile) |
+| Release zip: 50 files, 158 KB, no data, recordings or model weights | Passed |
+| Interface in a real browser, microphone recording | **Not checked**: no browser here |
+
+## Real Windows test (14 Dec 2026, GitHub Actions `windows-latest`, processor only)
+
+The workflow `.github/workflows/windows-e2e.yml` installs Voice Studio on a clean Windows
+computer with the same scripts the owner will use, downloads the **real** models, starts the
+app with `start.ps1` and drives it through its API with `scripts/e2e_check.py`. The voice
+sample is a 5.3 s clip made with Windows' built-in voice. Run 49242413143, commit fe22b40.
+
+| Step | Result |
+|---|---|
+| `setup.ps1 -SpeechEngine -CpuOnly` on Windows PowerShell 5.1 | Passed, 2 min 24 s |
+| Backend tests on Windows | 75 passed |
+| `download-model.ps1` English (F5-TTS) and Sinhala (Dilu) | Passed |
+| App start with `start.ps1` | Passed |
+| English clone, 32 quality steps, seed 1234 | **5.8 s of speech**, 24 kHz mono, 457 s including model load |
+| Whisper transcript of the clone | "Good morning. Voice Studio is running on Windows and this sentence was generated from a saved voice." (every word matches) |
+| Second English clip, model already loaded | 235 s |
+| MP3 download | Passed (117 KB) |
+| Sinhala standard voice | 3.1 s of speech in 2.2 s |
+
+The test machine has no graphics card, so these times are processor times on a small
+cloud computer. The laptop's RTX 3050 should be far quicker; that and its memory use are
+still to be measured on the laptop.
+
+Problems the Windows test found and fixed: torchaudio's TorchCodec needs FFmpeg DLLs that
+normal FFmpeg installs don't have, so the English engine failed to read voice samples
+(fixed: samples are read with soundfile); and a Windows console can't print Tamil or Hindi
+(fixed: console output is UTF-8 safe).
