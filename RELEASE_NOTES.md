@@ -16,6 +16,19 @@ needs real devices is in [TESTING.md](TESTING.md) and [KNOWN_LIMITATIONS.md](KNO
 | `VoiceStudio-android-0.2.0-universal-release.apk` | Any of the above | Larger download |
 | `SHA256SUMS` files | Checking the downloads | Compare with `Get-FileHash` (Windows) or `sha256sum` |
 
+SHA-256 checksums (Android packages from build run 49429286736, commit 02cd479):
+
+```
+105d0c0e6a40f5f699bba4f5bc6f4cd48cebabc7a9cca45848b33b8fb2b056e9  VoiceStudio-android-0.2.0-arm64-v8a-release.apk
+03aec3b2096cfd57dda00e129f4d9a6b289af398fca6ebc957d5453c02170caa  VoiceStudio-android-0.2.0-armeabi-v7a-release.apk
+de4bfbabc91cd91ba7c1d7a8c812588ade589d2e2a3d2be07a56d06d94d19f6e  VoiceStudio-android-0.2.0-x86_64-release.apk
+8bffb0cbb61e43916a4f5fc8bda2adc4a051066a6d7667fa4c902de666418f35  VoiceStudio-android-0.2.0-universal-release.apk
+WINDOWS_SUMS_PLACEHOLDER
+```
+
+Sizes: arm64-v8a 35.6 MB, armeabi-v7a 27.7 MB, x86_64 37.1 MB, universal 92.8 MB. Signing
+certificate SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`.
+
 The Android packages are signed with Android's public **debug key**, not a private release key.
 They install and run normally, but anyone can sign a package with the same key, so install only
 from this project's Releases page and check the checksum. A future store release will use a
@@ -38,7 +51,8 @@ Python packages and, when you ask, the speech models (about 1.4 GB each). See
   restart.
 - Player with lock-screen and notification controls, sharing, rename, make again and stop.
 - Linking by QR code or pairing link, with clear messages when the computer can't be reached or
-  no longer accepts the phone.
+  no longer accepts the phone. Check now asks the computer every time, so a phone that was
+  unlinked there finds out.
 - Dark and light themes.
 
 ### Windows app

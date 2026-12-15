@@ -228,9 +228,17 @@ def go_tab(name: str) -> None:
         nodes = dump()
         cands = [n for n in nodes if (n.desc.lower().startswith(name.lower()) or n.text == name) and n.y1 > h * 0.8]
         if cands:
+            if cands[0].selected:
+                return
             sh(f"input tap {cands[0].center[0]} {cands[0].center[1]}")
             time.sleep(1.5)
-            return
+            # A system dialog can swallow the tap, so check that the tab is now the selected one.
+            after = dump()
+            bar = [n for n in after if n.y1 > h * 0.8 and n.selected]
+            mine = [n for n in after if (n.desc.lower().startswith(name.lower()) or n.text == name) and n.y1 > h * 0.8]
+            if not bar or any(n.selected for n in mine):
+                return  # selected (or the tab bar doesn't say which tab is selected)
+            continue
         back()
     raise AssertionError(f"No '{name}' tab")
 
