@@ -25,6 +25,16 @@ The checks that need your devices are listed in [TESTING.md](TESTING.md#checks-t
   Android. Clips are only sent and fetched while the app is open, so this mainly affects
   background playback.
 
+## Your phones
+
+- **Vivo Y51**: the 2020 Vivo Y51 models ship with Android 11 and a 64-bit processor, so the
+  `arm64-v8a` package fits. The original 2015 Vivo Y51 shipped with Android 5, below the app's
+  minimum of Android 7.0, and can't install it. The app does no speech work on the phone, so 4 GB
+  of memory is enough; the largest job is encrypting a voice file of up to 60 MB.
+- **Poco X7 Pro**: 64-bit, recent Android; the `arm64-v8a` package fits.
+- Neither phone has run the app yet. Funtouch OS and HyperOS battery settings may need
+  "Allow background activity" for lock-screen playback to keep going.
+
 ## Phone app
 
 - **Clips need the computer.** It must be on, running Voice Studio with the phone link on, on
@@ -59,6 +69,10 @@ available: `cd mobile && npm ci && npx expo run:ios --device`.
 - **Processor-only speed**: on GitHub's 4-core Windows runner an English clip of a few seconds
   takes minutes. A supported NVIDIA card is strongly recommended for English, Tamil and Hindi.
 - **Tamil and Hindi need a Hugging Face sign-in** to download IndicF5 (its licence terms).
+- **Tamil or Hindi from an English sample doesn't keep the voice well.** In the Windows test, Tamil made
+  from an English sample sounded more like IndicF5's own training speaker (similarity 0.88) than like
+  the sample (0.74). With a Tamil or Hindi sample the voice is kept (0.99). Studio already suggests
+  a sample in the same language.
 - **The Sinhala voice is a fixed voice**: it doesn't clone the chosen voice.
 
 ## On-device speech

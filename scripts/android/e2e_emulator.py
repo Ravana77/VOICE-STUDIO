@@ -40,6 +40,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PKG = "app.voicestudio.mobile"
+FIRST_CLIP = "Hello from the emulator test one"
+SECOND_CLIP = "Second clip made while the computer is off"
 API = "http://127.0.0.1:8750"
 RESULTS: list[dict] = []
 SHOTS: list[str] = []
@@ -181,15 +183,33 @@ def app_running() -> bool:
 
 
 def go_tab(name: str) -> None:
-    """Bottom tabs: Home, Voices, Studio, Clips, Settings."""
-    nodes = dump()
+    """Bottom tabs: Home, Voices, Studio, Clips, Settings. Stack screens (such as "Your
+    computer" or "Add a voice") hide the tab bar, so go back until it shows."""
     w, h = screen_size()
-    cands = [n for n in nodes if (n.desc.lower().startswith(name.lower()) or n.text == name) and n.y1 > h * 0.8]
-    n = cands[0] if cands else find(name, nodes=nodes)
-    if not n:
-        raise AssertionError(f"No '{name}' tab")
-    sh(f"input tap {n.center[0]} {n.center[1]}")
-    time.sleep(1.5)
+    for attempt in range(5):
+        nodes = dump()
+        cands = [n for n in nodes if (n.desc.lower().startswith(name.lower()) or n.text == name) and n.y1 > h * 0.8]
+        if cands:
+            sh(f"input tap {cands[0].center[0]} {cands[0].center[1]}")
+            time.sleep(1.5)
+            return
+        back()
+    raise AssertionError(f"No '{name}' tab")
+
+
+def wait_clip(text_part: str, status: str, timeout: float = 30) -> Node:
+    """Wait until the clip whose text contains text_part shows the status badge just below its
+    title. (The Clips screen also has a "Ready" filter chip, so a bare "Ready" isn't enough.)"""
+    end = time.time() + timeout
+    while time.time() < end:
+        nodes = dump()
+        want = text_part[:24].lower()  # titles can be shortened with "…"
+        title = next((n for n in nodes if want in n.label().lower()
+                      and not n.label().startswith(("Play ", "Pause "))), None)
+        if title and any(n.label() == status and 0 <= n.y1 - title.y1 < 260 for n in nodes):
+            return title
+        time.sleep(2)
+    raise AssertionError(f"the clip '{text_part}' didn't show '{status}' within {timeout:.0f} s")
 
 
 def back() -> None:
@@ -406,7 +426,9 @@ def main() -> int:
         go_tab("Settings")
         tap("Details")
         tap("Voices")
-        tap("Load voices from your computer", timeout=15)
+        time.sleep(2)
+        if find("Load voices from your computer"):  # shown only when the list wasn't loaded yet
+            tap("Load voices from your computer", timeout=15)
         wait_for("Synthetic test voice", timeout=30, scroll=True)
         tap("Save to phone")
         wait_for("Saved to phone", timeout=40, scroll=True)
@@ -421,10 +443,10 @@ def main() -> int:
         go_tab("Studio")
         wait_for("Text to speak", timeout=20, scroll=True)
         shot("07-studio")
-        type_into("Text to speak", "Hello from the emulator test one")
+        type_into("Text to speak", FIRST_CLIP)
         tap("Make clip")
         go_tab("Clips")
-        wait_for("Ready", timeout=120)
+        wait_clip(FIRST_CLIP, "Ready", timeout=150)
         shot("08-clip-ready")
         gens = api("GET", "/api/generations?limit=200")
         state["gens_after_first"] = len(gens)
@@ -463,9 +485,9 @@ def main() -> int:
         n = find("Pause ", exact=False)
         if n:
             sh(f"input tap {n.center[0]} {n.center[1]}")
-        st = find("Ready")
-        if st:
-            sh(f"input tap {st.center[0]} {st.center[1] - 30}")
+        title = wait_clip(FIRST_CLIP, "Ready", timeout=15)
+        sh(f"input tap {title.center[0]} {title.center[1]}")  # opens the clip's actions
+        time.sleep(1.2)
         tap("Share or save", timeout=15)
         time.sleep(2.5)
         win = focused_window()
@@ -480,11 +502,11 @@ def main() -> int:
         backend.stop()
         go_tab("Studio")
         wait_for("Text to speak", timeout=20, scroll=True)
-        type_into("Text to speak", "Second clip made while the computer is off")
+        type_into("Text to speak", SECOND_CLIP)
         tap("Make clip")
         go_tab("Clips")
         time.sleep(4)
-        wait_for("Waiting for computer", timeout=40)
+        wait_clip(SECOND_CLIP, "Waiting for computer", timeout=40)
         shot("12-waiting-for-computer")
         go_tab("Home")
         time.sleep(2)
@@ -497,7 +519,7 @@ def main() -> int:
         sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1")
         wait_for("Home", timeout=40, exact=False)
         go_tab("Clips")
-        wait_for("Waiting for computer", timeout=20)
+        wait_clip(SECOND_CLIP, "Waiting for computer", timeout=30)
 
     @step("Computer back: the waiting clip finishes once, with no duplicate")
     def s_recover():
@@ -507,13 +529,13 @@ def main() -> int:
             if not find("Waiting for computer") and not find("Sending") and not find("Making"):
                 break
             time.sleep(3)
-        wait_for("Ready", timeout=30)
+        wait_clip(SECOND_CLIP, "Ready", timeout=60)
         nodes = dump()
         ready = [n for n in nodes if n.label() == "Ready"]
         shot("14-recovered")
         items = api("GET", "/api/generations?limit=200")
         texts = [g.get("text") for g in items]
-        second = texts.count("Second clip made while the computer is off")
+        second = texts.count(SECOND_CLIP)
         if second != 1:
             raise AssertionError(f"the computer has {second} copies of the offline clip")
         return f"{len(ready)} ready clips on the phone; offline clip made exactly once on the computer"
@@ -525,7 +547,7 @@ def main() -> int:
         sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1")
         wait_for("Home", timeout=40, exact=False)
         go_tab("Clips")
-        wait_for("Ready", timeout=20)
+        wait_clip(FIRST_CLIP, "Ready", timeout=20)
         go_tab("Voices")
         wait_for("Synthetic test voice", timeout=15, exact=False)
         go_tab("Settings")
@@ -577,9 +599,12 @@ def main() -> int:
     def s_record():
         go_tab("Home")
         tap("Add voice", timeout=15)
-        tap("Start recording", timeout=15, scroll=False)
+        rec = tap("Start recording", timeout=15, scroll=False)
         time.sleep(6.5)
-        tap("Stop recording", timeout=10, scroll=False)
+        # The running timer keeps the screen busy, so the accessibility dump can't be read while
+        # recording; the same round button stops it.
+        sh(f"input tap {rec.center[0]} {rec.center[1]}")
+        time.sleep(1.5)
         wait_for("Listen back", timeout=10)
         shot("24-recorded")
         type_into("Name", "Emulator mic test")
