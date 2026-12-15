@@ -158,7 +158,7 @@ are synthetic (Windows' built-in voices and test tones), never personal recordin
 | Release signature | APK signature scheme v2, Android debug key (certificate SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`). Not a store key |
 | Version | 0.2.0; minSdk 24 (Android 7.0), targetSdk 36; version codes arm64-v8a 22, armeabi-v7a 21, x86_64 24, universal 2 |
 | Native libraries | Each split carries only its own ABI. The universal APK carries arm64-v8a, armeabi-v7a, x86_64 **and 32-bit x86** (excluding x86 didn't take; harmless, only size) |
-| Attach to a draft release | Refused by GitHub (the workflow's token may not make releases); packages kept in the run's artifacts |
+| Attach to a draft release | Refused on 14 Dec; worked on 15 Dec. The draft release v0.2.0 holds the final APKs and Windows packages, and GitHub's own checksums of them match the ones in the release notes |
 
 Release APK sizes and SHA-256 of the final run are in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
@@ -168,7 +168,44 @@ The release `x86_64` APK installed on an Android 14 emulator (API 34, Google API
 Voice Studio backend running on the same runner with the test-tone engine. The driver taps the
 real screens through UI Automator and checks what each screen shows.
 
-EMULATOR_RESULTS_PLACEHOLDER
+Final run on the final APKs: run 49437975947 (commit 315ce62), with run LASTRUN_ID re-checking
+three steps the test had misread. Earlier runs on 15 Dec found two real app bugs (fixed, below)
+and several test-driver problems (fixed in `scripts/android/e2e_emulator.py`).
+
+| Step | Result |
+|---|---|
+| Install the release APK and first launch | Passed, home screen in 6.9 s |
+| Pairing with a code the computer never started | Refused, with "Your computer didn't accept this phone…" |
+| Pairing with the computer's code | Passed; the computer confirmed the phone |
+| Copy the computer's voice to the phone | Passed |
+| Studio: write a clip, the computer makes it, the audio comes back | Passed |
+| Play the clip in the app | PLAY_RESULT |
+| Lock-screen media controls | Media session and notification registered; the lock screen itself shows them only on a real phone |
+| Share the finished clip | Android's share sheet opened with the WAV |
+| Computer off: write a clip, it waits, typed text kept | Passed ("Waiting for computer", Home says it can't reach the computer) |
+| App restarted while offline keeps the waiting clip | Passed |
+| Computer back: the waiting clip finishes once | Passed; made exactly once on the computer |
+| Restart keeps clips, voices and the link | Passed |
+| Light and dark themes | Passed (screens captured) |
+| Screen sizes 720x1280, 1080x2400, 1220x2712 and text at 130 % | SIZES_RESULT |
+| Record a voice with the emulator's microphone, consent, save | RECORD_RESULT (an earlier run passed it; the emulator's microphone gives no real voice, so sound isn't judged) |
+| Computer removes the phone, phone taps Check now | Passed: the phone says the computer no longer accepts it |
+| No app crashes in the crash log | Passed |
+
+Bugs these walk-throughs found and fixed in the app:
+
+- **Check now didn't check.** With nothing to send, the phone made no request and kept showing
+  "Connected", even after the computer had removed it. It now asks the computer every time (new
+  integration test).
+- **A finished clip replayed forever.** On Android the player still meant to play after the end,
+  so seeking back to the start played it again. It now pauses first.
+- Smaller: Home's empty clip list said "Add a voice" when a voice existed; the computer's own
+  screen had a Details button that reopened itself.
+
+Not covered by the emulator: the camera QR scan (the emulator has no camera), real microphone
+sound, Keystore hardware, battery savers, and real Wi-Fi between two devices (the emulator
+reaches the computer through its own network bridge).
+
 
 ### Windows (`windows-e2e.yml`, clean `windows-latest`, processor only)
 

@@ -196,8 +196,13 @@ def type_into(label: str, text: str) -> None:
     sh("input keyevent KEYCODE_MOVE_END")
     for _ in range(80):
         sh("input keyevent KEYCODE_DEL")
-    sh("input text " + shlex.quote(text.replace(" ", "%s")))
-    time.sleep(0.8)
+    for _ in range(3):
+        # adb's "input text" is sometimes dropped right after a field takes focus; type again then.
+        sh("input text " + shlex.quote(text.replace(" ", "%s")))
+        time.sleep(0.8)
+        if find(text[:20], exact=False):
+            break
+        time.sleep(1.0)
     if keyboard_shown():
         # Back only hides the keyboard while it shows; otherwise it would leave the screen.
         sh("input keyevent KEYCODE_BACK")

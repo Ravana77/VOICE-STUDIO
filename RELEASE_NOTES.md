@@ -23,10 +23,11 @@ SHA-256 checksums (Android packages from build run 49437975947, commit 315ce62):
 1df9f51b37e222d8d536bc2ae8201eec67ea7b7536445e530bb8fae426a987ca  VoiceStudio-android-0.2.0-armeabi-v7a-release.apk
 d8f99ebc0f1d3c3e2de3ceb6894d36431c1c392a872a137b4f653759b356e777  VoiceStudio-android-0.2.0-x86_64-release.apk
 636cf520a884af1f97b3a8ed4b3c748898e991b01d3492f8de73c6830f0a32a8  VoiceStudio-android-0.2.0-universal-release.apk
-WINDOWS_SUMS_PLACEHOLDER
+7c5b32f417a15a613d2c6ddc201a05fcfe9bdbe1d8e50e5408892b2bd711fd52  VoiceStudio-0.2.0-windows.zip
+a948b39ae529f16ee80c587586cf3d124c4d63533328b11fe59f4e174edb2a66  VoiceStudio-0.2.0-windows-setup.exe
 ```
 
-Sizes: arm64-v8a 35.6 MB, armeabi-v7a 27.7 MB, x86_64 37.1 MB, universal 92.8 MB. Signing
+Sizes: Windows installer 2.2 MB, portable zip 186 KB; arm64-v8a 35.6 MB, armeabi-v7a 27.7 MB, x86_64 37.1 MB, universal 92.8 MB. Signing
 certificate SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`.
 
 The Android packages are signed with Android's public **debug key**, not a private release key.
