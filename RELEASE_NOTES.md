@@ -49,7 +49,8 @@ Python packages and, when you ask, the speech models (about 1.4 GB each). See
 - Clips written while the computer is off wait and are sent the next time the app is open and
   the computer answers. Resending never makes a second copy, and text typed in Studio survives a
   restart.
-- Player with lock-screen and notification controls, sharing, rename, make again and stop.
+- Player with lock-screen and notification controls, sharing, rename, make again and stop. A finished
+  clip stops at its end.
 - Linking by QR code or pairing link, with clear messages when the computer can't be reached or
   no longer accepts the phone. Check now asks the computer every time, so a phone that was
   unlinked there finds out.

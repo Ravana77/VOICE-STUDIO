@@ -77,7 +77,7 @@ export default function ComputerScreen() {
 
   return (
     <Screen>
-      <ComputerCard />
+      <ComputerCard details={false} />
       <Card>
         <Row label="Addresses" value={computer.hosts.join(", ")} />
         <Row label="Port" value={String(computer.port)} />

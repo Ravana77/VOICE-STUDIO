@@ -16,6 +16,9 @@ First release with installable packages: the Android phone app and a Windows ins
 - Editing a voice's transcript sends the updated voice to the computer next time.
 - Studio keeps the text you're typing if the app closes, and says which computer it's using and
   when it was last reached.
+- A finished clip stops at its end instead of starting again (on Android the player kept
+  looping after its end).
+- Check now asks the computer every time, so a phone the computer has unlinked finds out.
 - Pairing links (`voicestudio://link`) open the app with the code filled in; you still tap Link.
 - Temporary copies (share copies, picked files, unsaved recordings) are deleted when the app
   opens.

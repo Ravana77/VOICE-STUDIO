@@ -224,8 +224,18 @@ def go_tab(name: str) -> None:
     """Bottom tabs: Home, Voices, Studio, Clips, Settings. Stack screens (such as "Your
     computer" or "Add a voice") hide the tab bar, so go back until it shows."""
     w, h = screen_size()
-    for attempt in range(5):
+    unreadable = 0
+    attempt = 0
+    while attempt < 5:
         nodes = dump()
+        if not nodes:
+            # The screen couldn't be read (it's redrawing); pressing Back now could leave the app.
+            unreadable += 1
+            if unreadable > 10:
+                raise AssertionError(f"couldn't read the screen to find the '{name}' tab")
+            time.sleep(2)
+            continue
+        attempt += 1
         cands = [n for n in nodes if (n.desc.lower().startswith(name.lower()) or n.text == name) and n.y1 > h * 0.8]
         if cands:
             if cands[0].selected:
@@ -504,9 +514,16 @@ def main() -> int:
         if not n:
             raise AssertionError("no play button on the finished clip")
         sh(f"input tap {n.center[0]} {n.center[1]}")
-        time.sleep(1.5)
-        assert find("Pause ", exact=False) or find("Pause"), "player didn't switch to playing"
+        time.sleep(0.8)
+        # While the clip plays the screen redraws every 250 ms and UI Automator often can't read
+        # it, so ask Android's media session whether it's playing (state 3).
+        ms = sh("dumpsys media_session")
+        playing = "state=3" in ms or bool(find("Pause ", exact=False))
         shot("09-playing")
+        assert playing, "player didn't switch to playing"
+        time.sleep(5)  # the test clip is about 2 s long
+        assert "state=3" not in sh("dumpsys media_session"), "the clip kept playing after its end"
+        assert wait_for("Play", timeout=15), "the player didn't come back to Play after the clip ended"
 
     @step("Lock-screen media controls (media session and notification)")
     def s_media():

@@ -27,7 +27,8 @@ export function ago(iso: string | null | number) {
   return new Date(typeof iso === "number" ? iso : iso).toLocaleDateString();
 }
 
-export function ComputerCard() {
+/** details: show the Details button (left out on the computer's own screen, where it would reopen itself). */
+export function ComputerCard({ details = true }: { details?: boolean } = {}) {
   const t = useTheme();
   const nav = useRootNav();
   const { computer, connection, runQueue } = useApp();
@@ -68,7 +69,7 @@ export function ComputerCard() {
       ) : null}
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Button compact icon="refresh" label="Check now" onPress={() => runQueue()} />
-        <Button compact kind="ghost" label="Details" onPress={() => nav.navigate("Computer")} />
+        {details ? <Button compact kind="ghost" label="Details" onPress={() => nav.navigate("Computer")} /> : null}
       </View>
     </Card>
   );

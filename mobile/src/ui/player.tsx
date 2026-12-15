@@ -43,6 +43,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (status.didJustFinish) {
+      // Pause first: on Android the player still means to play after the end, so seeking back
+      // alone would start the clip again, over and over.
+      player.pause();
       player.seekTo(0).catch(() => undefined);
     }
   }, [status.didJustFinish, player]);
