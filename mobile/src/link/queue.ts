@@ -123,7 +123,19 @@ export async function processQueue(ctx: QueueContext): Promise<QueueResult> {
   }
 
   // 2. Follow clips the computer is making, and fetch the finished ones.
-  for (const clip of await repo.listClips(ctx.db, { status: ["making"] })) {
+  const making = await repo.listClips(ctx.db, { status: ["making"] });
+  if (waiting.length === 0 && making.length === 0) {
+    // Nothing to send or fetch: still ask the computer, so "Connected" means it answered just now
+    // and a phone it has unlinked hears so.
+    try {
+      await ctx.client.json("GET", "/api/health", undefined, undefined, 8000);
+    } catch (e) {
+      if (e instanceof LinkError && e.kind !== "api") stop(e);
+      else result.problem = problemOf(e);
+    }
+    return result;
+  }
+  for (const clip of making) {
     if (!clip.remote_id || clip.computer_id !== ctx.computerId) continue;
     try {
       const gen = await ctx.client.json<Generation>("GET", `/api/generations/${clip.remote_id}`);

@@ -162,15 +162,33 @@ def tap(label: str, exact: bool = True, timeout: float = 20, scroll: bool = True
 
 
 def type_into(label: str, text: str) -> None:
-    tap(label)
+    # Prefer the text box itself: a field's visible caption has the same words but isn't focusable.
+    for _ in range(9):
+        box = next((n for n in dump() if "EditText" in n.cls and n.desc.lower() == label.lower()), None)
+        if box:
+            sh(f"input tap {box.center[0]} {box.center[1]}")
+            time.sleep(1.0)
+            break
+        swipe_up()
+    else:
+        tap(label)
     time.sleep(0.5)
     sh("input keyevent KEYCODE_MOVE_END")
     for _ in range(80):
         sh("input keyevent KEYCODE_DEL")
     sh("input text " + shlex.quote(text.replace(" ", "%s")))
     time.sleep(0.8)
-    sh("input keyevent KEYCODE_BACK")  # hide the keyboard
-    time.sleep(0.8)
+    if keyboard_shown():
+        # Back only hides the keyboard while it shows; otherwise it would leave the screen.
+        sh("input keyevent KEYCODE_BACK")
+        time.sleep(0.8)
+    typed = find(text[:20], exact=False)
+    if not typed:
+        raise AssertionError(f"typing into '{label}' didn't show the text")
+
+
+def keyboard_shown() -> bool:
+    return "mInputShown=true" in sh("dumpsys input_method | grep mInputShown")
 
 
 def focused_window() -> str:

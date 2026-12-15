@@ -31,7 +31,7 @@ export default function HomeScreen() {
       <ComputerCard />
       <SectionLabel>Recent clips</SectionLabel>
       {recent.length === 0 ? (
-        <Card><Empty icon="musical-notes-outline" title="No clips yet">Add a voice, then type what it should say in Studio.</Empty></Card>
+        <Card><Empty icon="musical-notes-outline" title="No clips yet">{stats.voices > 0 ? "Type what your voice should say in Studio." : "Add a voice, then type what it should say in Studio."}</Empty></Card>
       ) : (
         <Card>
           {recent.map((c) => <ClipRow key={c.id} clip={c} />)}

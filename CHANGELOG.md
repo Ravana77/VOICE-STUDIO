@@ -22,7 +22,8 @@ First release with installable packages: the Android phone app and a Windows ins
 - No biometric permissions; camera and microphone are optional features, so devices without
   them can install; notification permission for the lock-screen playback controls; ready for
   Android 17's local-network permission.
-- ESLint added; lint, type check and 32 tests run on every Android build.
+- ESLint added; lint, type check and 32 tests run on every Android build, followed by a
+  walk-through of the installed app on an Android emulator against a real backend.
 
 ### Windows app
 
@@ -33,6 +34,19 @@ First release with installable packages: the Android phone app and a Windows ins
   refused; the QR code closes by itself when the phone links.
 - Database version 3: request ids on voices and clips.
 - Start-up tidy-up also removes uploads cut off by a crash.
+- Tamil and Hindi: IndicF5 now runs with the network settings it was trained with. With F5-TTS
+  1.x's newer defaults it produced garbled speech (transcripts 1.4 to 4.5 times longer than the
+  text); now a Tamil clip transcribes back with 6 % character errors and keeps the speaker.
+- Screen readers hear each drop-down's own name ("Voice") rather than its name plus the chosen
+  option.
+- Setup accepts Python 3.10 to 3.13 (the tests ran on 3.11).
+
+### Builds
+
+- GitHub Actions builds, verifies and walks through the Android APKs, and builds, installs and
+  tests the Windows packages on a clean Windows computer. Both try to attach the packages to a
+  draft release; when GitHub refuses that permission, the packages stay in the run's artifacts
+  and the build still passes.
 
 ### Documentation
 

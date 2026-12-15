@@ -106,6 +106,16 @@ run("phone ⇄ computer over the encrypted link", () => {
     await expect(none.json("GET", "/api/health")).rejects.toBeInstanceOf(LinkError);
   });
 
+  it("asks the computer even with nothing to send, so an unlinked phone hears it", async () => {
+    const empty = { db: await memoryDb(), files: memoryFiles(), computerId: info.device_id, newId };
+    const ok = await processQueue({ ...empty, client: ctx.client });
+    expect(ok).toMatchObject({ reachable: true, problem: null, sent: 0 });
+    const wrong = new LinkClient({ deviceId: info.device_id, key: new Uint8Array(32).fill(7), hosts: ["127.0.0.1"], port: info.link_port }, nodeFetch);
+    const refused = await processQueue({ ...empty, client: wrong });
+    expect(refused.reachable).toBe(false);
+    expect(refused.problem).toMatch(/didn't accept/);
+  });
+
   it("sends a phone voice, makes a clip on the computer and brings it back", async () => {
     const sample = tone(6);
     await ctx.files.write("voices/v1/sample.wav", sample);

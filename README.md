@@ -7,19 +7,20 @@ This repository holds both apps:
 
 | Folder | What it is | Status |
 |---|---|---|
-| `backend/`, `frontend/` | The Windows app: speech engines, API and web interface | Development finished; final QA postponed |
-| `mobile/` | The phone app (Android first, iOS from the same code), React Native with Expo | Built and tested in the cloud; **not yet run on a phone, and no installable APK yet** |
+| `backend/`, `frontend/` | The Windows app: speech engines, API and web interface | 0.2.0 release candidate; full QA run on a clean Windows computer in the cloud |
+| `mobile/` | The phone app (Android first, iOS from the same code), React Native with Expo | 0.2.0 APKs built and walked through on an Android emulator; **not yet run on a real phone** |
 | `shared/` | TypeScript used by both interfaces: data types, limits, languages, voice-file and phone-link formats | In use by both |
 
 Record or upload an **authorised** voice sample, save it as a reusable voice profile, type
 any text, and generate speech in that voice on your own computer, with no paid APIs and no
 cloud services.
 
-> **Status: development finished; QA next. Not yet tried on the laptop.**
-> Real English voice cloning has been run end to end on a clean Windows test computer
-> (processor only): the clone was transcribed back word for word. Tamil and Hindi have only
-> been run with stand-in weights, and the laptop's graphics card hasn't been measured. See
-> [TESTING.md](TESTING.md).
+> **Status: 0.2.0 release candidate, tested in the cloud only.**
+> On a clean Windows computer (processor only) the installer, English cloning, Tamil, Hindi,
+> Sinhala, the web interface, security checks and restart were all run; on an Android emulator
+> the phone app paired with a real Voice Studio backend and made clips. Nothing has run yet on
+> your laptop's graphics card or on a real phone. See [TESTING.md](TESTING.md) and
+> [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 ## Features
 
@@ -35,25 +36,35 @@ cloud services.
 
 ## Phone app
 
-Implemented (tested in the cloud, not yet on a device):
+Built and checked on an Android emulator, not yet on a real phone:
 
 - Its own voice library: record, choose a sound file or import a voice file; collections, search, edit, export, delete
 - Studio: write clips on the phone; Voice Studio on your computer makes them over your home Wi-Fi
-- Clips written while the computer is off wait and are sent later; finished clips play offline
+- Clips written while the computer is off wait and are sent later, once each; finished clips play offline
 - Player with lock-screen controls, share or save, rename, make again, stop
+- Pair by QR code or pasted code; the computer must start pairing, the code expires after 10 minutes, and either side can unlink
 - Browse and copy the computer's voices and clips; dark and light themes
 
-Planned, not built: an installable APK (blocked in the cloud by a refused download site),
-testing on a real phone, iOS builds, background sending, reaching the computer away from home,
-and on-device Sinhala speech. Details: [MOBILE.md](MOBILE.md) and
-[MOBILE_PARITY.md](MOBILE_PARITY.md).
+Download the APK for your phone from the release (most phones: `arm64-v8a`); see
+[INSTALLATION.md](INSTALLATION.md). The phone does not make speech by itself in 0.2.0; why,
+with measurements, is in [MOBILE_IMPLEMENTATION.md](MOBILE_IMPLEMENTATION.md). Not built:
+iOS packages (need a Mac), background sending, and reaching the computer away from home.
+Details: [MOBILE.md](MOBILE.md) and [MOBILE_PARITY.md](MOBILE_PARITY.md).
+
+## What runs where
+
+| Where | What |
+|---|---|
+| On the phone, offline | The voice library, recording, collections, search, writing clips, playing and sharing finished clips |
+| On your computer (the phone needs it on the same Wi-Fi) | Making speech: every clip, from the phone or the web app, is made by Voice Studio on your computer |
+| External services, only when you start them | Downloading the speech models once (Hugging Face) and the install packages (Python, PyTorch, npm). No account, telemetry or upload of voices; see [SECURITY.md](SECURITY.md) |
 
 ## Languages
 
 | Language | Engine | Status |
 |---|---|---|
 | English (accents follow the voice sample) | F5-TTS | Built; real model tested on Windows (processor) |
-| Tamil, Hindi | IndicF5 (MIT) | Built; real model untested (gated download needs a free Hugging Face account) |
+| Tamil, Hindi | IndicF5 (MIT) | Real model tested on Windows (processor) with Tamil and Hindi samples; the model download needs a free Hugging Face account. Cloning from an English sample keeps the voice less well |
 | Sinhala | Dilu standard voice (MIT) | **Experimental, no cloning**: one fixed female voice, runs on Windows. Pronunciation not yet judged by a Sinhala speaker. No open Sinhala cloning model was found |
 
 The F5-TTS model weights are licensed CC-BY-NC-4.0: **personal, non-commercial use only**.
@@ -67,7 +78,8 @@ Run `scripts/check_hardware.ps1` to check yours.
 
 ## Run it on Windows
 
-Needs Python 3.10–3.12, Node.js LTS and ffmpeg (`winget install Gyan.FFmpeg`). About 20 GB free disk.
+Easiest: run `VoiceStudio-0.2.0-setup.exe` from the release ([INSTALLATION.md](INSTALLATION.md)). From source:
+needs Python 3.10–3.13 (tested with 3.11), Node.js LTS and ffmpeg (`winget install Gyan.FFmpeg`). About 20 GB free disk.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup.ps1 -SpeechEngine   # first time: app, PyTorch CUDA, F5-TTS
@@ -88,6 +100,11 @@ is installed inside this folder (`.venv`, `models`, `data`); nothing system-wide
 - [TESTING.md](TESTING.md): what has been tested, and where
 - [MOBILE.md](MOBILE.md): the phone app: design, security, building and limitations
 - [MOBILE_PARITY.md](MOBILE_PARITY.md): every desktop feature and its phone equivalent
+- [MOBILE_IMPLEMENTATION.md](MOBILE_IMPLEMENTATION.md): how the phone app works, and why it doesn't make speech itself yet
+- [DESKTOP_MOBILE_INTEGRATION.md](DESKTOP_MOBILE_INTEGRATION.md): pairing, the encrypted link and what moves between them
+- [SECURITY.md](SECURITY.md) and [PRIVACY.md](PRIVACY.md): every network connection, and where your voices stay
+- [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md): what doesn't work yet, and what needs your laptop and phones
+- [CHANGELOG.md](CHANGELOG.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md): what changed in 0.2.0
 
 ## Responsible use
 

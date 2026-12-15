@@ -3,12 +3,13 @@
 The phone app is the `mobile/` folder of this repository. Android comes first. iOS uses the same
 code, but it hasn't been built here (see [Known limitations](#known-limitations)).
 
-> **Status: built and tested in the cloud, not yet run on a phone.** The app's code, data,
-> encryption and the whole phone-to-computer clip flow pass automated tests against the real
-> backend. The Android JavaScript bundle compiles. The installable Android package (APK) hasn't
-> been built yet: Google's Android build tools download from `dl.google.com`, which this cloud
-> environment couldn't reach (see [Build and install](#build-and-install)). Recording, the camera,
-> the share sheet and lock-screen controls can only be checked on a real phone.
+> **Status: 0.2.0, built and walked through on an Android emulator, not yet run on a real phone.**
+> The release workflow builds checked APKs for `arm64-v8a`, `armeabi-v7a`, `x86_64` and a
+> universal one, runs the unit tests, lint and type check, then installs the app on an Android
+> emulator and walks it through pairing, clips, offline queuing, themes and screen sizes against a
+> real Voice Studio backend. The camera, microphone quality, Keystore on real hardware, battery
+> savers and the speed of the Vivo Y51 and Poco X7 Pro can only be checked on the phones; see
+> [TESTING.md](TESTING.md#checks-that-need-your-devices).
 
 ## What it does
 
@@ -155,45 +156,49 @@ npm run typecheck
 npx expo start      # then open in a development build on the phone
 ```
 
-**Android APK** (needs JDK 17 or 21 and the Android SDK, both free):
+**Android APK** (needs JDK 17 and the Android SDK, both free):
 
 ```sh
 cd mobile
 npm ci
 npx expo prebuild --platform android
 cd android && ./gradlew assembleRelease
-# app/build/outputs/apk/release/app-release.apk
+# app/build/outputs/apk/release/app-arm64-v8a-release.apk (and armeabi-v7a, x86_64, universal)
+python ../../scripts/android/verify_apks.py app/build/outputs/apk/release
 ```
 
-Prebuild signs the release with the debug key, which is fine for installing on your own phone
-(allow "Install unknown apps" for the app you open it with). For a store release, create your own
-upload key first.
+The config plugin `mobile/plugins/withAndroidRelease.js` splits the build by processor type and
+gives each split its own version code. Without a `VOICE_STUDIO_KEYSTORE` the release is signed
+with the Android debug key, which is fine for installing on your own phone (allow "Install
+unknown apps" for the app you open it with). For a store release, create your own upload key and
+keep it out of the repository.
 
-This cloud environment couldn't build the APK: the Android SDK and Google's Maven repository are
-both served from `dl.google.com`, and this session's network settings refused it (still refused
-after the setting was changed, probably because the change applies to new sessions). A new
-session with that site allowed can run the commands above. Expo's own cloud build service (EAS)
-would also work, with a free Expo account, but needs your sign-in.
+The same steps run in GitHub Actions (`.github/workflows/android.yml`), which is how the 0.2.0
+APKs were made: this cloud environment can't reach `dl.google.com`, where the Android SDK lives.
 
 **iOS** needs a Mac with Xcode (`npx expo run:ios`), or EAS Build with an Apple Developer account
 to install on a device. Not attempted here.
 
 ## Testing
 
-See [TESTING.md](TESTING.md#mobile-app-14-dec-2026-cloud) for results.
+See [TESTING.md](TESTING.md#release-candidate-020-15-dec-2026-cloud) for the 0.2.0 results.
 
 ## Known limitations
 
-- **Not yet run on a phone or emulator.** Recording, the level meter, camera scanning, the share
-  sheet, file pickers, lock-screen controls and the light theme's look are untested on a device.
-- **No installable APK yet** (see above).
+- **Not yet run on a real phone.** The emulator walk-through covered pairing, clips, the queue,
+  themes and sizes. Camera scanning, microphone quality, the share sheet's apps, Keystore hardware
+  and battery savers need the phones.
+- **The universal APK carries 32-bit x86 libraries too.** Harmless, only extra size; use the
+  `arm64-v8a` APK on both of your phones.
 - **Clips need the computer.** It must be on, running Voice Studio with the phone link on, and on
   the same network as the phone. The phone can't reach it over the internet; that would need a
   relay or VPN of your choosing (for example a free Tailscale account), which isn't built in.
 - **The queue runs only while the app is open.** Clips aren't sent or fetched in the background.
 - **One linked computer at a time.** Linking another replaces it.
-- **No on-device speech.** The cloning models are too large for phones. Running the Sinhala
-  voice on the phone (it's a small ONNX model) is a possible later step, not built.
+- **No on-device speech.** English cloning measured 13 to 41 times slower than real time on a
+  4-core ARM64 server and needs about 2.6 GB of memory, too much for these phones. The Sinhala
+  voice is small and fast (about 0.05 of real time) and is the realistic first step; it isn't
+  built in 0.2.0. See [MOBILE_IMPLEMENTATION.md](MOBILE_IMPLEMENTATION.md).
 - **Computer-only settings.** Device preference, model unloading, MP3 bit rate, the default
   engine and speed, engine downloads and hardware details are managed on the computer.
 - **Long samples.** The phone keeps the whole sample; the computer uses about the first 12

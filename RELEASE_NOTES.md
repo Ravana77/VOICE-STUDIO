@@ -21,7 +21,7 @@ They install and run normally, but anyone can sign a package with the same key, 
 from this project's Releases page and check the checksum. A future store release will use a
 private key and will need an uninstall and reinstall. Android 7.0 or later is needed.
 
-The Windows app needs Python 3.10 to 3.13 installed first; its setup downloads about 3 GB of
+The Windows app needs Python 3.10 to 3.13 installed first (tested with 3.11); its setup downloads about 3 GB of
 Python packages and, when you ask, the speech models (about 1.4 GB each). See
 [INSTALLATION.md](INSTALLATION.md).
 

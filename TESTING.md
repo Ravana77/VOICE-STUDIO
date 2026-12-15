@@ -139,3 +139,134 @@ phone was available, so nothing below ran on a device.
 | `npm audit` (phone app, production) | 3 moderate, all in Expo's build tooling (`minimatch` inside `@expo/fingerprint`); the suggested fix is a downgrade to Expo 52. No high or critical |
 | Installable Android package (APK) | **Not built**: the Android SDK and Google's Maven repository are on `dl.google.com`, refused by this environment |
 | On a phone: recording, camera QR scan, file pickers, share sheet, lock-screen controls, Keystore, light theme | **Not checked** |
+
+## Release candidate 0.2.0 (15 Dec 2026, cloud)
+
+Everything here ran on GitHub's free standard runners or in the cloud development computer.
+**Nothing ran on your laptop or your phones**; those checks are listed at the end. Voice samples
+are synthetic (Windows' built-in voices and test tones), never personal recordings.
+
+### Android build and packages (`android.yml`, run 49420573135, commit debd057)
+
+| Check | Result |
+|---|---|
+| Backend tests on Linux | 98 passed, 2 skipped (they need the real models) |
+| Phone app: type check, ESLint | Passed; ESLint 0 errors, 16 warnings |
+| Phone app: Jest | 32 of 32 passed |
+| Android lint (Gradle) | Ran, no errors |
+| Debug and release APKs, `scripts/android/verify_apks.py` (zip valid, manifest, version, ABIs, signature with `apksigner`) | 8 of 8 valid |
+| Release signature | APK signature scheme v2, Android debug key (certificate SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`). Not a store key |
+| Version | 0.2.0; minSdk 24 (Android 7.0), targetSdk 36; version codes arm64-v8a 22, armeabi-v7a 21, x86_64 24, universal 2 |
+| Native libraries | Each split carries only its own ABI. The universal APK carries arm64-v8a, armeabi-v7a, x86_64 **and 32-bit x86** (excluding x86 didn't take; harmless, only size) |
+| Attach to a draft release | Refused by GitHub (the workflow's token may not make releases); packages kept in the run's artifacts |
+
+Release APK sizes and SHA-256 are in [RELEASE_NOTES.md](RELEASE_NOTES.md). Mobile code has not
+changed since these APKs were built; later commits touched the desktop, docs and test drivers.
+
+### Android emulator walk-through (`scripts/android/e2e_emulator.py`)
+
+The release `x86_64` APK installed on an Android 14 emulator (API 34, Google APIs, Pixel 6 profile, no camera), linked to a real
+Voice Studio backend running on the same runner with the test-tone engine. The driver taps the
+real screens through UI Automator and checks what each screen shows.
+
+EMULATOR_RESULTS_PLACEHOLDER
+
+### Windows (`windows-e2e.yml`, clean `windows-latest`, processor only)
+
+Installed from the built installer like a user would, then `setup.ps1 -SpeechEngine -CpuOnly`,
+the real models, and the checks in `scripts/qa/`. Run 49417039040 (commit 5255ede) unless noted.
+
+| Check | Result |
+|---|---|
+| Installer: install time, Start menu shortcuts | 3.1 s, 5 shortcuts |
+| Portable zip | 54 files, 184 KB; installer 2.2 MB |
+| `setup.ps1` in the installed app | 2.3 min |
+| Backend tests on Windows | 102 passed |
+| English clone transcribed back by Whisper | Every word matches |
+| Voice formats WAV, MP3, FLAC, OGG, WebM, M4A; bad, silent, too short and long samples | All handled as designed |
+| Consent required for every new voice | Passed |
+| Speaker similarity (ECAPA): sample A vs another sentence of A / vs speaker B | 0.975 / 0.455 |
+| Clone of A compared with A / B; clone of B with B / A | 0.961 / 0.410; 0.973 / 0.427 |
+| Sinhala standard voice | Speech made |
+| Security: refused cross-site requests, wrong host, oversized uploads, path tricks, phone-link settings unreachable from the network, security headers | All passed |
+| Second launch while running | Detects the running app in 0.4 s and opens it |
+| Restart keeps voices, clips and settings; clips still play | Passed |
+| Uninstall keeps your data, removes the program and its `.venv` | Passed |
+| Web interface in a browser (Playwright): Studio, History, Settings, narrow window, keyboard only, no console errors | All passed except making a clip from Studio: the test couldn't find the Voice drop-down by its name, because a drop-down's name included the chosen option. Fixed (each drop-down has its own name); WINDOWS_UI_PLACEHOLDER |
+
+**Speed on the Windows runner (4 processor cores, 16 GB, no graphics card), compared with 14 Dec:**
+
+| Measure | 14 Dec (0.1.0) | 15 Dec (0.2.0) |
+|---|---|---|
+| Setup with the speech engine | 2 min 24 s | 2.3 min |
+| App start | not measured | 3.8 s, 224 MB idle |
+| English clone, first clip (model load included) | 457 s for 5.8 s of speech | 202 s for 2.6 s of speech, peak 2.3 GB |
+| English clone, model loaded | 235 s | 195 s for 2.7 s of speech, peak 1.7 GB |
+| Sinhala standard voice | 3.1 s of speech in 2.2 s | 2.95 s in 2.0 s, peak 437 MB |
+| List voices / clips, import a voice, export a voice | not measured | 0 ms / 10 ms, 203 ms, 16 ms |
+| Memory after clips, after unloading the model | not measured | 1.5 GB, 28 MB |
+
+English on a processor runs about 75 times slower than real time; that is why the laptop's
+graphics card matters. Different sentences make the two days' clip lengths differ.
+
+### Tamil and Hindi (IndicF5, `windows-e2e.yml` indic job)
+
+Samples are Windows' Tamil and Hindi voices where installed, else an English voice. Clips are
+transcribed with Whisper and compared with the text (character error rate, lower is better).
+
+| | Before the fix (run 49415769663) | After (run 49421662361, commit f3775f3) |
+|---|---|---|
+| Tamil from a Tamil sample | Garbled, error rate 4.48 | Error rate 0.056; similarity to its own sample 0.991, to the other 0.444; 355 s |
+| Hindi from a Hindi sample | Garbled, error rate 1.39 | Error rate 0.141; similarity 0.987 / 0.442; 287 s |
+| Tamil from an English sample | Garbled | Words right (error rate 0.10), but the voice drifts: similarity to its own sample 0.739, to the other 0.881. **The job reports this as failed**, and it's a real limitation, written up in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) |
+
+### On-device speech on ARM64 (`ondevice-bench.yml`, run 49412632002, `ubuntu-24.04-arm`, 4 Neoverse-N2 cores)
+
+A server processor is faster than either phone, so phones will be slower than this.
+
+| Engine | Threads | Short text | Long text | Memory |
+|---|---|---|---|---|
+| Sinhala (Piper ONNX) | 4 | 0.1 s for 2.4 s of speech | 0.4 s for 9.0 s | about 470 MB |
+| Sinhala | 2 | 0.08 of real time | 0.07 of real time | |
+| English F5-TTS, 16 steps | 4 | 110 s for 6.8 s | 251 s for 18.5 s | 2.5 to 2.7 GB |
+| English F5-TTS, 32 steps | 2 | 281 s for 6.8 s | 711 s for 18.5 s | |
+
+Decision: no speech on the phone in 0.2.0; see [MOBILE_IMPLEMENTATION.md](MOBILE_IMPLEMENTATION.md).
+
+### Summary of 0.2.0 checks
+
+| Area | Result |
+|---|---|
+| Android build, tests, lint, APK verification | Passed (cloud) |
+| Android emulator walk-through | EMULATOR_SUMMARY_PLACEHOLDER |
+| Windows install, cloning, security, restart, uninstall, speed | Passed (cloud, processor only) |
+| Windows web interface automation | WINDOWS_SUMMARY_PLACEHOLDER |
+| Tamil and Hindi from same-language samples | Passed (cloud) |
+| Tamil from an English sample keeps the voice | Failed (known limitation) |
+| Phone ↔ computer encryption, refused pairing, outside-network refusal, clock skew, duplicates | Passed (tests and emulator) |
+| On-device speech | Measured; not built |
+| iOS | Not possible here (needs a Mac) |
+| Laptop graphics card, real phones | Requires your devices |
+
+## Checks that need your devices
+
+None of these could run in the cloud. Each says what to do and what to look for.
+
+**Laptop (RTX 3050, 16 GB):**
+
+1. Install with `VoiceStudio-0.2.0-windows-setup.exe`, then open Voice Studio from the Start menu. Setup asks for the speech engine; say yes.
+2. Settings, Hardware should show the RTX 3050. Make a 2-sentence English clip and note the time; it should be far under the runner's 195 s. If it says it fell back to the processor, the card ran out of memory.
+3. Record your own voice in the browser (microphone permission), make a clip, and listen: does it sound like you?
+4. Tamil and Hindi need a free Hugging Face account: accept the IndicF5 model terms on its page yourself, paste a read token in Settings beside the engine, then download it.
+5. Sinhala: a Sinhala speaker should judge the pronunciation.
+
+**Vivo Y51 (2020, Android 11) and Poco X7 Pro:**
+
+1. Install `VoiceStudio-android-0.2.0-arm64-v8a-release.apk` (allow "Install unknown apps" for your file manager or browser). Android warns that the app is from an unknown developer; that's expected for a debug-key build.
+2. On the laptop: Settings, Phone link, turn on "Allow linked phones to connect", tap Pair a phone. On the phone: Settings, tap Link a computer, then Scan the code. Android asks for the camera; allow it.
+3. Record a voice (microphone permission), confirm consent, make a clip in Studio, play it with the screen locked, share it to another app.
+4. Turn the laptop off, write a clip, turn it back on and open the app: the clip should be made once.
+5. On the Vivo, check Settings, Battery for Voice Studio: if clips stop while the screen is off, set it to not restricted.
+6. Note anything slow, cut off or hard to tap; the Y51's smaller screen is the one most likely to show it.
+
+Report "passed" only for what you saw on the phone; the emulator results above don't count as a phone test.
