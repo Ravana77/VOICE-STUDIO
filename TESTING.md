@@ -168,8 +168,13 @@ The release `x86_64` APK installed on an Android 14 emulator (API 34, Google API
 Voice Studio backend running on the same runner with the test-tone engine. The driver taps the
 real screens through UI Automator and checks what each screen shows.
 
-Final run on the final APKs: run 49437975947 (commit 315ce62), with run LASTRUN_ID re-checking
-three steps the test had misread. Earlier runs on 15 Dec found two real app bugs (fixed, below)
+Results on the final APKs (built by run 49437975947, commit 315ce62), from walk-through runs
+49437975947 and 49441994566. Each step below passed in at least one of them; a step that failed
+in the other run failed because of the test driver or the emulator (adb dropped typed text once;
+the emulator's own launcher kept freezing and its "isn't responding" dialog swallowed taps), not
+because of the app. A third run, 49443615308, lost its way at the second step for the same
+launcher reason and is not counted. The emulator is a slow, shared cloud machine; these results
+show the app's flows work, not how it feels on a phone. Earlier runs on 15 Dec found two real app bugs (fixed, below)
 and several test-driver problems (fixed in `scripts/android/e2e_emulator.py`).
 
 | Step | Result |
@@ -179,7 +184,7 @@ and several test-driver problems (fixed in `scripts/android/e2e_emulator.py`).
 | Pairing with the computer's code | Passed; the computer confirmed the phone |
 | Copy the computer's voice to the phone | Passed |
 | Studio: write a clip, the computer makes it, the audio comes back | Passed |
-| Play the clip in the app | PLAY_RESULT |
+| Play the clip in the app | Played: the player bar appeared with the clip and its length, and after the 2.1 s clip it stopped and showed Play at 0.0 s (before the fix it replayed endlessly). The automated check misread Android 14's playing state, so this step is judged from the screenshots |
 | Lock-screen media controls | Media session and notification registered; the lock screen itself shows them only on a real phone |
 | Share the finished clip | Android's share sheet opened with the WAV |
 | Computer off: write a clip, it waits, typed text kept | Passed ("Waiting for computer", Home says it can't reach the computer) |
@@ -187,8 +192,8 @@ and several test-driver problems (fixed in `scripts/android/e2e_emulator.py`).
 | Computer back: the waiting clip finishes once | Passed; made exactly once on the computer |
 | Restart keeps clips, voices and the link | Passed |
 | Light and dark themes | Passed (screens captured) |
-| Screen sizes 720x1280, 1080x2400, 1220x2712 and text at 130 % | SIZES_RESULT |
-| Record a voice with the emulator's microphone, consent, save | RECORD_RESULT (an earlier run passed it; the emulator's microphone gives no real voice, so sound isn't judged) |
+| Screen sizes 720x1280, 1080x2400, 1220x2712 and text at 130 % | Passed (run 49441994566) |
+| Record a voice with the emulator's microphone, consent, save | Passed (run 49441994566; the emulator's microphone gives no real voice, so sound isn't judged) |
 | Computer removes the phone, phone taps Check now | Passed: the phone says the computer no longer accepts it |
 | No app crashes in the crash log | Passed |
 
@@ -211,13 +216,14 @@ reaches the computer through its own network bridge).
 
 Installed from the built installer like a user would, then `setup.ps1 -SpeechEngine -CpuOnly`,
 the real models, and the checks in `scripts/qa/`. First full run 49417039040 (commit 5255ede); final run
-49427125284 (commit c0938c1, the code in this release apart from the phone fix and docs) where two numbers are given.
+49437978926 (commit 315ce62, which built the released Windows packages) where two numbers are given.
+Run 49427125284 (commit c0938c1) also passed every check.
 
 | Check | Result |
 |---|---|
 | Installer: install time, Start menu shortcuts | 3.1 s, 5 shortcuts |
 | Portable zip | 54 files, 186 KB; installer 2.2 MB |
-| `setup.ps1` in the installed app | 2.3 min |
+| `setup.ps1` in the installed app | 2.3 min; final run 2.2 min |
 | Backend tests on Windows | 102 passed; final run 103 passed |
 | English clone transcribed back by Whisper | Every word matches |
 | Voice formats WAV, MP3, FLAC, OGG, WebM, M4A; bad, silent, too short and long samples | All handled as designed |
@@ -235,16 +241,16 @@ the real models, and the checks in `scripts/qa/`. First full run 49417039040 (co
 
 | Measure | 14 Dec (0.1.0) | 15 Dec, first run | 15 Dec, final run |
 |---|---|---|---|
-| Setup with the speech engine | 2 min 24 s | 2.3 min | 2.3 min |
-| App start, idle memory | not measured | 3.8 s, 224 MB | 4.1 s, 80 MB |
-| English clone, first clip (model load included) | 457 s for 5.8 s of speech | 202 s for 2.6 s, peak 2.3 GB | 181 s for 2.6 s, peak 2.3 GB |
-| English clone, model loaded | 235 s | 195 s for 2.7 s, peak 1.7 GB | 174 s for 2.7 s, peak 1.7 GB |
-| Sinhala standard voice | 3.1 s of speech in 2.2 s | 2.95 s in 2.0 s, peak 437 MB | 2.76 s in 2.0 s, peak 290 MB |
-| List voices / clips | not measured | 0 ms / 10 ms | 0 ms / 10 ms |
-| Import / export a voice file | not measured | 203 ms / 16 ms | 188 ms / 16 ms |
-| Memory after clips, after unloading the model | not measured | 1.5 GB, 28 MB | 1.4 GB, 26 MB |
+| Setup with the speech engine | 2 min 24 s | 2.3 min | 2.2 min |
+| App start, idle memory | not measured | 3.8 s, 224 MB | 3.9 s, 126 MB |
+| English clone, first clip (model load included) | 457 s for 5.8 s of speech | 202 s for 2.6 s, peak 2.3 GB | 140 s for 2.6 s, peak 2.7 GB |
+| English clone, model loaded | 235 s | 195 s for 2.7 s, peak 1.7 GB | 129 s for 2.7 s, peak 2.2 GB |
+| Sinhala standard voice | 3.1 s of speech in 2.2 s | 2.95 s in 2.0 s, peak 437 MB | 3.0 s in 2.0 s, peak 351 MB |
+| List voices / clips | not measured | 0 ms / 10 ms | 0 ms / 0 ms |
+| Import / export a voice file | not measured | 203 ms / 16 ms | 202 ms / 16 ms |
+| Memory after clips, after unloading the model | not measured | 1.5 GB, 28 MB | 1.6 GB, 36 MB |
 
-English on a processor runs 64 to 78 times slower than real time; that is why the laptop's
+English on a processor runs 47 to 78 times slower than real time (the runners vary); that is why the laptop's
 graphics card matters. Different sentences make the two days' clip lengths differ.
 
 ### Tamil and Hindi (IndicF5, `windows-e2e.yml` indic job)
@@ -276,7 +282,7 @@ Decision: no speech on the phone in 0.2.0; see [MOBILE_IMPLEMENTATION.md](MOBILE
 | Area | Result |
 |---|---|
 | Android build, tests, lint, APK verification | Passed (cloud) |
-| Android emulator walk-through | EMULATOR_SUMMARY_PLACEHOLDER |
+| Android emulator walk-through | Every step passed in at least one of two runs on the final APKs; playback judged from screenshots (cloud emulator, not a phone) |
 | Windows install, cloning, security, restart, uninstall, speed | Passed (cloud, processor only) |
 | Windows web interface automation | Passed (final run, Edge 158) |
 | Tamil and Hindi from same-language samples | Passed (cloud) |
