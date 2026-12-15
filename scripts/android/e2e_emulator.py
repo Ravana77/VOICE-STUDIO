@@ -220,6 +220,11 @@ def app_running() -> bool:
     return bool(sh(f"pidof {PKG}").strip())
 
 
+# Android 14 prints "state=PLAYING(3)", older versions "state=3".
+PLAYING = re.compile(r"state=(PLAYING\()?3\b")
+TABS = ("Home", "Voices", "Studio", "Clips", "Settings")
+
+
 def go_tab(name: str) -> None:
     """Bottom tabs: Home, Voices, Studio, Clips, Settings. Stack screens (such as "Your
     computer" or "Add a voice") hide the tab bar, so go back until it shows."""
@@ -243,11 +248,14 @@ def go_tab(name: str) -> None:
             sh(f"input tap {cands[0].center[0]} {cands[0].center[1]}")
             time.sleep(1.5)
             # A system dialog can swallow the tap, so check that the tab is now the selected one.
+            # Tap again only when the bar clearly shows another tab as the selected one.
+            others = [t for t in TABS if t != name]
             after = dump()
-            bar = [n for n in after if n.y1 > h * 0.8 and n.selected]
-            mine = [n for n in after if (n.desc.lower().startswith(name.lower()) or n.text == name) and n.y1 > h * 0.8]
-            if not bar or any(n.selected for n in mine):
-                return  # selected (or the tab bar doesn't say which tab is selected)
+            still_other = any(
+                n.selected and n.y1 > h * 0.8 and any(n.label().lower().startswith(o.lower()) for o in others)
+                for n in after)
+            if not still_other:
+                return
             continue
         back()
     raise AssertionError(f"No '{name}' tab")
@@ -518,11 +526,12 @@ def main() -> int:
         # While the clip plays the screen redraws every 250 ms and UI Automator often can't read
         # it, so ask Android's media session whether it's playing (state 3).
         ms = sh("dumpsys media_session")
-        playing = "state=3" in ms or bool(find("Pause ", exact=False))
+        # The mini player (with its Stop playing button) appears once the clip has started.
+        playing = bool(PLAYING.search(ms)) or bool(find("Pause ", exact=False)) or bool(find("Stop playing"))
         shot("09-playing")
         assert playing, "player didn't switch to playing"
         time.sleep(5)  # the test clip is about 2 s long
-        assert "state=3" not in sh("dumpsys media_session"), "the clip kept playing after its end"
+        assert not PLAYING.search(sh("dumpsys media_session")), "the clip kept playing after its end"
         assert wait_for("Play", timeout=15), "the player didn't come back to Play after the clip ended"
 
     @step("Lock-screen media controls (media session and notification)")

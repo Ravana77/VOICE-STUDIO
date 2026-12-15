@@ -146,13 +146,13 @@ Everything here ran on GitHub's free standard runners or in the cloud developmen
 **Nothing ran on your laptop or your phones**; those checks are listed at the end. Voice samples
 are synthetic (Windows' built-in voices and test tones), never personal recordings.
 
-### Android build and packages (`android.yml`, run 49420573135, commit debd057)
+### Android build and packages (`android.yml`, run 49420573135 at commit debd057; final run 49437975947 at commit 315ce62)
 
 | Check | Result |
 |---|---|
-| Backend tests on Linux | 98 passed, 2 skipped (they need the real models) |
+| Backend tests on Linux | 98 passed, 2 skipped (they need the real models); final run 98 passed, 3 skipped |
 | Phone app: type check, ESLint | Passed; ESLint 0 errors, 16 warnings |
-| Phone app: Jest | 32 of 32 passed |
+| Phone app: Jest | 32 of 32 passed; final run 33 of 33 (one test added for Check now) |
 | Android lint (Gradle) | Ran, no errors |
 | Debug and release APKs, `scripts/android/verify_apks.py` (zip valid, manifest, version, ABIs, signature with `apksigner`) | 8 of 8 valid |
 | Release signature | APK signature scheme v2, Android debug key (certificate SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`). Not a store key |
@@ -160,8 +160,7 @@ are synthetic (Windows' built-in voices and test tones), never personal recordin
 | Native libraries | Each split carries only its own ABI. The universal APK carries arm64-v8a, armeabi-v7a, x86_64 **and 32-bit x86** (excluding x86 didn't take; harmless, only size) |
 | Attach to a draft release | Refused by GitHub (the workflow's token may not make releases); packages kept in the run's artifacts |
 
-Release APK sizes and SHA-256 are in [RELEASE_NOTES.md](RELEASE_NOTES.md). Mobile code has not
-changed since these APKs were built; later commits touched the desktop, docs and test drivers.
+Release APK sizes and SHA-256 of the final run are in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ### Android emulator walk-through (`scripts/android/e2e_emulator.py`)
 

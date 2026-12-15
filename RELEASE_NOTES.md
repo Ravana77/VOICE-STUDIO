@@ -16,13 +16,13 @@ needs real devices is in [TESTING.md](TESTING.md) and [KNOWN_LIMITATIONS.md](KNO
 | `VoiceStudio-android-0.2.0-universal-release.apk` | Any of the above | Larger download |
 | `SHA256SUMS` files | Checking the downloads | Compare with `Get-FileHash` (Windows) or `sha256sum` |
 
-SHA-256 checksums (Android packages from build run 49429286736, commit 02cd479):
+SHA-256 checksums (Android packages from build run 49437975947, commit 315ce62):
 
 ```
-105d0c0e6a40f5f699bba4f5bc6f4cd48cebabc7a9cca45848b33b8fb2b056e9  VoiceStudio-android-0.2.0-arm64-v8a-release.apk
-03aec3b2096cfd57dda00e129f4d9a6b289af398fca6ebc957d5453c02170caa  VoiceStudio-android-0.2.0-armeabi-v7a-release.apk
-de4bfbabc91cd91ba7c1d7a8c812588ade589d2e2a3d2be07a56d06d94d19f6e  VoiceStudio-android-0.2.0-x86_64-release.apk
-8bffb0cbb61e43916a4f5fc8bda2adc4a051066a6d7667fa4c902de666418f35  VoiceStudio-android-0.2.0-universal-release.apk
+0ebb43c88eb36c5bf8f9871b438f90fd901893cd000659b4cd98fe36343bf69e  VoiceStudio-android-0.2.0-arm64-v8a-release.apk
+1df9f51b37e222d8d536bc2ae8201eec67ea7b7536445e530bb8fae426a987ca  VoiceStudio-android-0.2.0-armeabi-v7a-release.apk
+d8f99ebc0f1d3c3e2de3ceb6894d36431c1c392a872a137b4f653759b356e777  VoiceStudio-android-0.2.0-x86_64-release.apk
+636cf520a884af1f97b3a8ed4b3c748898e991b01d3492f8de73c6830f0a32a8  VoiceStudio-android-0.2.0-universal-release.apk
 WINDOWS_SUMS_PLACEHOLDER
 ```
 
