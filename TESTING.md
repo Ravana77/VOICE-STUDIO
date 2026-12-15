@@ -174,39 +174,41 @@ EMULATOR_RESULTS_PLACEHOLDER
 ### Windows (`windows-e2e.yml`, clean `windows-latest`, processor only)
 
 Installed from the built installer like a user would, then `setup.ps1 -SpeechEngine -CpuOnly`,
-the real models, and the checks in `scripts/qa/`. Run 49417039040 (commit 5255ede) unless noted.
+the real models, and the checks in `scripts/qa/`. First full run 49417039040 (commit 5255ede); final run
+49427125284 (commit c0938c1, the code in this release apart from the phone fix and docs) where two numbers are given.
 
 | Check | Result |
 |---|---|
 | Installer: install time, Start menu shortcuts | 3.1 s, 5 shortcuts |
-| Portable zip | 54 files, 184 KB; installer 2.2 MB |
+| Portable zip | 54 files, 186 KB; installer 2.2 MB |
 | `setup.ps1` in the installed app | 2.3 min |
-| Backend tests on Windows | 102 passed |
+| Backend tests on Windows | 102 passed; final run 103 passed |
 | English clone transcribed back by Whisper | Every word matches |
 | Voice formats WAV, MP3, FLAC, OGG, WebM, M4A; bad, silent, too short and long samples | All handled as designed |
 | Consent required for every new voice | Passed |
 | Speaker similarity (ECAPA): sample A vs another sentence of A / vs speaker B | 0.975 / 0.455 |
 | Clone of A compared with A / B; clone of B with B / A | 0.961 / 0.410; 0.973 / 0.427 |
-| Sinhala standard voice | Speech made |
+| Sinhala standard voice | 7.7 s of speech made in 2.1 s. Whisper small can't transcribe Sinhala (it repeats one word), so whether it's understandable still needs a Sinhala speaker |
 | Security: refused cross-site requests, wrong host, oversized uploads, path tricks, phone-link settings unreachable from the network, security headers | All passed |
 | Second launch while running | Detects the running app in 0.4 s and opens it |
 | Restart keeps voices, clips and settings; clips still play | Passed |
 | Uninstall keeps your data, removes the program and its `.venv` | Passed |
-| Web interface in a browser (Playwright): Studio, History, Settings, narrow window, keyboard only, no console errors | All passed except making a clip from Studio: the test couldn't find the Voice drop-down by its name, because a drop-down's name included the chosen option. Fixed (each drop-down has its own name); WINDOWS_UI_PLACEHOLDER |
+| Web interface in a browser (Playwright): Studio, History, Settings, narrow window, keyboard only, no console errors | All passed except making a clip from Studio: the test couldn't find the Voice drop-down by its name, because a drop-down's name included the chosen option. Fixed (each drop-down has its own name); in the final run all 8 steps passed, the MP3 downloaded, no console or page errors |
 
 **Speed on the Windows runner (4 processor cores, 16 GB, no graphics card), compared with 14 Dec:**
 
-| Measure | 14 Dec (0.1.0) | 15 Dec (0.2.0) |
-|---|---|---|
-| Setup with the speech engine | 2 min 24 s | 2.3 min |
-| App start | not measured | 3.8 s, 224 MB idle |
-| English clone, first clip (model load included) | 457 s for 5.8 s of speech | 202 s for 2.6 s of speech, peak 2.3 GB |
-| English clone, model loaded | 235 s | 195 s for 2.7 s of speech, peak 1.7 GB |
-| Sinhala standard voice | 3.1 s of speech in 2.2 s | 2.95 s in 2.0 s, peak 437 MB |
-| List voices / clips, import a voice, export a voice | not measured | 0 ms / 10 ms, 203 ms, 16 ms |
-| Memory after clips, after unloading the model | not measured | 1.5 GB, 28 MB |
+| Measure | 14 Dec (0.1.0) | 15 Dec, first run | 15 Dec, final run |
+|---|---|---|---|
+| Setup with the speech engine | 2 min 24 s | 2.3 min | 2.3 min |
+| App start, idle memory | not measured | 3.8 s, 224 MB | 4.1 s, 80 MB |
+| English clone, first clip (model load included) | 457 s for 5.8 s of speech | 202 s for 2.6 s, peak 2.3 GB | 181 s for 2.6 s, peak 2.3 GB |
+| English clone, model loaded | 235 s | 195 s for 2.7 s, peak 1.7 GB | 174 s for 2.7 s, peak 1.7 GB |
+| Sinhala standard voice | 3.1 s of speech in 2.2 s | 2.95 s in 2.0 s, peak 437 MB | 2.76 s in 2.0 s, peak 290 MB |
+| List voices / clips | not measured | 0 ms / 10 ms | 0 ms / 10 ms |
+| Import / export a voice file | not measured | 203 ms / 16 ms | 188 ms / 16 ms |
+| Memory after clips, after unloading the model | not measured | 1.5 GB, 28 MB | 1.4 GB, 26 MB |
 
-English on a processor runs about 75 times slower than real time; that is why the laptop's
+English on a processor runs 64 to 78 times slower than real time; that is why the laptop's
 graphics card matters. Different sentences make the two days' clip lengths differ.
 
 ### Tamil and Hindi (IndicF5, `windows-e2e.yml` indic job)
@@ -240,7 +242,7 @@ Decision: no speech on the phone in 0.2.0; see [MOBILE_IMPLEMENTATION.md](MOBILE
 | Android build, tests, lint, APK verification | Passed (cloud) |
 | Android emulator walk-through | EMULATOR_SUMMARY_PLACEHOLDER |
 | Windows install, cloning, security, restart, uninstall, speed | Passed (cloud, processor only) |
-| Windows web interface automation | WINDOWS_SUMMARY_PLACEHOLDER |
+| Windows web interface automation | Passed (final run, Edge 158) |
 | Tamil and Hindi from same-language samples | Passed (cloud) |
 | Tamil from an English sample keeps the voice | Failed (known limitation) |
 | Phone ↔ computer encryption, refused pairing, outside-network refusal, clock skew, duplicates | Passed (tests and emulator) |

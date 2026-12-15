@@ -86,11 +86,31 @@ def dump() -> list[Node]:
         if start >= 0:
             try:
                 root = ET.fromstring(out[start:].strip())
-                return [Node(el) for el in root.iter("node")]
+                nodes = [Node(el) for el in root.iter("node")]
             except ET.ParseError:
-                pass
+                nodes = None
+            if nodes is not None:
+                if dismiss_system_dialog(nodes):
+                    continue
+                return nodes
         time.sleep(1)
     return []
+
+
+def dismiss_system_dialog(nodes: list[Node]) -> bool:
+    """A slow emulator sometimes shows "<other app> isn't responding" over our app (it did for
+    Pixel Launcher on 15 Dec). Tap Wait so the walk-through sees our screen. An ANR dialog about
+    Voice Studio itself is left alone and reported."""
+    title = next((n for n in nodes if n.text.endswith("isn't responding")), None)
+    if not title or "voice studio" in title.text.lower():
+        return False
+    wait = next((n for n in nodes if n.text == "Wait"), None)
+    if not wait:
+        return False
+    print(f"  (dismissed a system dialog: {title.text})", flush=True)
+    sh(f"input tap {wait.center[0]} {wait.center[1]}")
+    time.sleep(1.5)
+    return True
 
 
 def screen_text() -> str:
